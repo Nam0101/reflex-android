@@ -7,6 +7,7 @@ import androidshowcase.reflex.data.local.ReflexDatabase
 import androidshowcase.reflex.data.remote.createOkHttpClient
 import androidshowcase.reflex.data.remote.okHttpEngine
 import androidshowcase.reflex.domain.platform.LanguageApplier
+import androidshowcase.reflex.platform.AndroidConnectivity
 import androidshowcase.reflex.shell.Platform
 import androidshowcase.reflex.shell.ReflexApp
 import androidx.appcompat.app.AppCompatDelegate
@@ -55,6 +56,7 @@ private fun androidPlatform(context: Context, okHttp: Lazy<OkHttpClient>) = Plat
   languageApplier = AppCompatLanguageApplier,
   // Logcat until an analytics backend (Firebase, Amplitude) is wired in here.
   analytics = { event, params -> Log.i("Analytics", "$event $params") },
+  connectivity = AndroidConnectivity(context),
   httpEngine = { okHttpEngine(okHttp.value) },
   httpLogger = if (BuildConfig.DEBUG) { message -> Log.d("Http", message) } else null,
 )

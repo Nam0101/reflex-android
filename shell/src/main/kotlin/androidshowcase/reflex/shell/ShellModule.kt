@@ -13,6 +13,7 @@ import androidshowcase.reflex.navigation.screen
 import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.factory
 
 /**
  * What the shell itself provides: the features' navigation ports, the screens no feature owns and the app's own
@@ -27,5 +28,6 @@ internal fun shellModule(navigation: AppNavigation, onTabChange: () -> Unit): Mo
     TabNavigator(listOf(PokedexRoute, FavoritesRoute), koin::createScreen, onChange = onTabChange)
   }
   single { ScreenNames(getKoin().routeTypes()) }
+  factory<OfflineViewModel>()
   single { TabClickLog(navigation.root, get(), get()) } bind AppService::class
 }

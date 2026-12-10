@@ -24,7 +24,7 @@ class MainActivity : AppCompatActivity() {
       savedInstanceState.getString(NAVIGATION_STATE)?.let(app::restoreNavigation)
     }
     setContent {
-      ReflexTheme { ReflexHost(app.navigator) }
+      ReflexTheme { ReflexHost(app.navigator, app.overlays) }
     }
   }
 

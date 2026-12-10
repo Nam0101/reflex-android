@@ -2,4 +2,7 @@
 <resources>
     <string name="tab_pokedex">Pokédex</string>
     <string name="tab_favorites">Yêu thích</string>
+    <string name="offline_title">Không có kết nối mạng</string>
+    <string name="offline_message">Hãy kiểm tra Wi-Fi hoặc dữ liệu di động. Ứng dụng sẽ tiếp tục ngay khi có mạng trở lại.</string>
+    <string name="offline_retry">Thử lại</string>
 </resources>

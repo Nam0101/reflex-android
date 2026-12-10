@@ -31,6 +31,7 @@ internal fun dataModule(platform: Platform, effects: EffectActivity): Module = m
   single { UiScope(platform.uiScope.coroutineContext + effects) }
   single { platform.languageApplier }
   single { platform.analytics }
+  single { platform.connectivity }
   single { platform.clock }
   single { platform.random }
   single { createHttpClient(platform.httpEngine(), logger = platform.httpLogger) } onClose { it?.close() }

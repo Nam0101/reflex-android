@@ -3,6 +3,7 @@ package androidshowcase.reflex.shell
 import androidshowcase.reflex.app.AppService
 import androidshowcase.reflex.feature.onboarding.onboardingModule
 import androidshowcase.reflex.feature.pokedex.pokedexModule
+import androidshowcase.reflex.navigation.Overlay
 import androidshowcase.reflex.navigation.Route
 import androidshowcase.reflex.navigation.ScreenModel
 import androidshowcase.reflex.navigation.StackNavigator
@@ -43,6 +44,12 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
     )
   }.koin
   private val snapshots = NavigationSnapshots(koin::routeTypes)
+
+  /**
+   * What the views draw over the navigator, bottom to top ([Overlay]); they start with the app, before its first
+   * screen, and the introspection session meets them as a user does.
+   */
+  val overlays: List<Overlay> = listOf(koin.get<OfflineViewModel>())
 
   /** `screen_view` for each screen that comes on top, from the first one on. */
   private val screenViews: ScreenViewLog by lazy { ScreenViewLog(navigator, koin.get(), koin.get()) }
@@ -89,6 +96,7 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
 
   override fun close() {
     services.cancel()
+    overlays.forEach { it.close() }
     navigator.close()
     koin.close()
   }
@@ -97,6 +105,7 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
 
   // Last, so every property above is initialized before the first screen is created.
   init {
+    overlays.forEach { it.start() }
     navigator.replaceAll(SplashRoute)
     koin.getAll<AppService>().forEach { service -> services.launch { service.run() } }
   }
