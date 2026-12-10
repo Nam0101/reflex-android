@@ -10,7 +10,9 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
   override fun apply(target: Project) = with(target) {
     pluginManager.apply("com.android.library")
     extensions.configure<LibraryExtension> {
-      compileSdk = ProjectConfig.COMPILE_SDK
+      compileSdk {
+        version = release(ProjectConfig.COMPILE_SDK) { minorApiLevel = ProjectConfig.COMPILE_SDK_MINOR }
+      }
       defaultConfig {
         minSdk = ProjectConfig.MIN_SDK
         testInstrumentationRunner = ProjectConfig.TEST_RUNNER
