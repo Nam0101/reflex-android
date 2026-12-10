@@ -2,20 +2,13 @@ package androidshowcase.reflex.ui
 
 import androidshowcase.reflex.R
 import androidshowcase.reflex.designsystem.LocalSharedTransition
+import androidshowcase.reflex.designsystem.ScreenViews
 import androidshowcase.reflex.designsystem.SharedTransition
-import androidshowcase.reflex.feature.onboarding.LanguageViewModel
-import androidshowcase.reflex.feature.onboarding.OnboardingViewModel
-import androidshowcase.reflex.feature.onboarding.ui.LanguageScreen
-import androidshowcase.reflex.feature.onboarding.ui.OnboardingScreen
+import androidshowcase.reflex.designsystem.screenViews
+import androidshowcase.reflex.feature.onboarding.ui.onboardingViews
 import androidshowcase.reflex.feature.pokedex.FavoritesRoute
-import androidshowcase.reflex.feature.pokedex.FavoritesViewModel
-import androidshowcase.reflex.feature.pokedex.PokedexViewModel
-import androidshowcase.reflex.feature.pokedex.PokemonDetailViewModel
-import androidshowcase.reflex.feature.pokedex.ui.FavoritesScreen
-import androidshowcase.reflex.feature.pokedex.ui.PokedexScreen
-import androidshowcase.reflex.feature.pokedex.ui.PokemonDetailScreen
+import androidshowcase.reflex.feature.pokedex.ui.pokedexViews
 import androidshowcase.reflex.navigation.Overlay
-import androidshowcase.reflex.navigation.Screen
 import androidshowcase.reflex.navigation.StackNavigator
 import androidshowcase.reflex.navigation.TabNavigator
 import androidshowcase.reflex.shell.OfflineViewModel
@@ -50,7 +43,8 @@ import androidx.navigation3.ui.NavDisplay
 
 /**
  * Renders the root navigator and the [overlays] over it. The back stack is Core state: Navigation 3 only draws it
- * (transitions, predictive back) and reports back presses as an action. Each screen binds to its own model.
+ * (transitions, predictive back) and reports back presses as an action. Each screen binds to its own model, through
+ * the view its feature registered ([views]).
  */
 @Composable
 fun ReflexHost(navigator: StackNavigator, overlays: List<Overlay>) {
@@ -66,39 +60,27 @@ fun ReflexHost(navigator: StackNavigator, overlays: List<Overlay>) {
           // Screens hand elements over to the next screen (a Pokémon's artwork) through this.
           val animatedScope = LocalNavAnimatedContentScope.current
           val shared = remember(animatedScope) { SharedTransition(this@SharedTransitionLayout, animatedScope) }
-          CompositionLocalProvider(LocalSharedTransition provides shared) { ScreenContent(it, goBack) }
+          CompositionLocalProvider(LocalSharedTransition provides shared) { views.Content(it.model, goBack) }
         }
       },
     )
   }
-  overlays.forEach { overlay ->
-    when (overlay) {
-      is OfflineViewModel -> OfflinePopup(overlay)
-      else -> error("No view registered for overlay ${overlay::class.simpleName}")
-    }
-  }
+  // An overlay handles back itself (the offline popup ignores it): back never reaches the screens under it.
+  overlays.forEach { views.Content(it, onBack = {}) }
 }
 
-@Composable
-private fun ScreenContent(screen: Screen, onBack: () -> Unit) {
-  when (val model = screen.model) {
-    // The system splash screen covers this until the first real screen replaces it.
-    is SplashViewModel -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-
-    is LanguageViewModel -> LanguageScreen(model)
-
-    is OnboardingViewModel -> OnboardingScreen(model)
-
-    is TabNavigator -> HomeTabs(model)
-
-    is PokemonDetailViewModel -> PokemonDetailScreen(model, onBack)
-
-    else -> error("No view registered for ${screen.route}")
-  }
-}
+/** Every screen's view: the host draws the splash, the tabs and the overlays, each feature's `-ui` module the rest. */
+private val views: ScreenViews = screenViews {
+  // The system splash screen covers this until the first real screen replaces it.
+  view<SplashViewModel> { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) }
+  view<TabNavigator> { HomeTabs(it, onBack) }
+  view<OfflineViewModel> { OfflinePopup(it) }
+} +
+  onboardingViews() +
+  pokedexViews()
 
 @Composable
-private fun HomeTabs(tabs: TabNavigator) {
+private fun HomeTabs(tabs: TabNavigator, onBack: () -> Unit) {
   val selectedIndex by tabs.selectedIndex.collectAsStateWithLifecycle()
   // Back on another tab returns to the first one; on the first, the system handles it (Android leaves the app).
   BackHandler(enabled = selectedIndex != 0) { tabs.send(TabNavigator.Action.GoBack) }
@@ -121,13 +103,7 @@ private fun HomeTabs(tabs: TabNavigator) {
   ) { padding ->
     val screen = tabs.tabs[selectedIndex]
     Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-      saveableStateHolder.SaveableStateProvider(screen.key) {
-        when (val model = screen.model) {
-          is PokedexViewModel -> PokedexScreen(model)
-          is FavoritesViewModel -> FavoritesScreen(model)
-          else -> error("No view registered for tab ${screen.route}")
-        }
-      }
+      saveableStateHolder.SaveableStateProvider(screen.key) { views.Content(screen.model, onBack) }
     }
   }
 }
