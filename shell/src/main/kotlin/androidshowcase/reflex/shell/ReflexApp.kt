@@ -1,5 +1,6 @@
 package androidshowcase.reflex.shell
 
+import androidshowcase.reflex.app.AppService
 import androidshowcase.reflex.feature.onboarding.onboardingModule
 import androidshowcase.reflex.feature.pokedex.pokedexModule
 import androidshowcase.reflex.navigation.Route
@@ -9,6 +10,11 @@ import androidshowcase.reflex.navigation.createScreen
 import androidshowcase.reflex.navigation.routeTypes
 import androidshowcase.reflex.viewmodel.EffectActivity
 import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.koinApplication
 
@@ -21,7 +27,7 @@ import org.koin.dsl.koinApplication
  * modules create the screens, [NavigationSnapshots] carries the stack across process death.
  */
 class ReflexApp(private val platform: Platform) : AutoCloseable {
-  val navigator = StackNavigator(::createScreen)
+  val navigator = StackNavigator(::createScreen) { screenViews.topChanged() }
   private val navigation = AppNavigation(navigator)
 
   private val effects = EffectActivity()
@@ -29,9 +35,21 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   /** One Koin instance per app, never the global one: the CLI and the behavior tests run several apps. */
   private val koin = koinApplication {
     allowOverride(false)
-    modules(dataModule(platform, effects), shellModule(navigation), onboardingModule(), pokedexModule())
+    modules(
+      dataModule(platform, effects),
+      shellModule(navigation) { screenViews.topChanged() },
+      onboardingModule(),
+      pokedexModule(),
+    )
   }.koin
   private val snapshots = NavigationSnapshots(koin::routeTypes)
+
+  /** `screen_view` for each screen that comes on top, from the first one on. */
+  private val screenViews: ScreenViewLog by lazy { ScreenViewLog(navigator, koin.get(), koin.get()) }
+
+  /** What runs for as long as the app does ([AppService]): a child of the UI scope, cancelled by [close]. */
+  private val services =
+    CoroutineScope(platform.uiScope.coroutineContext + SupervisorJob(platform.uiScope.coroutineContext[Job]))
 
   /** True until the first screen is decided; Android keeps the system splash up meanwhile. */
   val isLaunching: Boolean get() = navigator.screens.value.lastOrNull()?.route == SplashRoute
@@ -70,6 +88,7 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   }
 
   override fun close() {
+    services.cancel()
     navigator.close()
     koin.close()
   }
@@ -79,5 +98,6 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   // Last, so every property above is initialized before the first screen is created.
   init {
     navigator.replaceAll(SplashRoute)
+    koin.getAll<AppService>().forEach { service -> services.launch { service.run() } }
   }
 }
