@@ -9,8 +9,12 @@ import androidshowcase.reflex.navigation.TabNavigator
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.Serializable
 
+/**
+ * The tabs, opened on [tab]: a relaunch restores the user's tab by creating Home on it, so the first tab is never
+ * shown (nor logged) on the way.
+ */
 @Serializable
-data object HomeRoute : Route
+data class HomeRoute(val tab: Int = 0) : Route
 
 /** What is shown over Home, and the tab to select (null keeps the current one). */
 internal class HomeStack(val routes: List<Route>, val tab: Int? = null)
@@ -52,8 +56,7 @@ internal class AppNavigation(val root: StackNavigator) {
   /** Home as the only screen, with what waited for it on top. */
   fun goHome() {
     val stack = pendingHomeStack.getAndSet(null)
-    root.replaceAll(HomeRoute, *stack?.routes.orEmpty().toTypedArray())
-    selectTab(stack?.tab)
+    root.replaceAll(HomeRoute(stack?.tab ?: 0), *stack?.routes.orEmpty().toTypedArray())
   }
 
   private fun selectTab(index: Int?) {

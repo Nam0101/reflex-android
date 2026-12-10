@@ -28,4 +28,20 @@ class AnalyticsBehaviorTest : BehaviorTest() {
     // Back to the first tab is not a pick: only the tab the user chose is.
     assertEquals(listOf(mapOf("from" to "Pokedex", "to" to "Favorites")), session.analytics.named("tab_click"))
   }
+
+  @Test
+  fun `a relaunch on the Favorites tab logs Favorites, not the Pokedex tab it never showed`() {
+    onboard()
+    app.act("selectTab", """{"tab":"Favorites"}""", expect = "Favorites", state = """{"isLoading":false}""")
+    val saved = checkNotNull(session.onMain { saveNavigation() })
+
+    session.relaunch()
+    session.onMain { restoreNavigation(saved) }
+    app.precondition("Favorites", """{"isLoading":false}""")
+
+    assertEquals(
+      listOf(mapOf("screen_name" to "Splash"), mapOf("screen_name" to "Favorites", "previous_screen" to "Splash")),
+      session.analytics.named("screen_view").takeLast(2),
+    )
+  }
 }

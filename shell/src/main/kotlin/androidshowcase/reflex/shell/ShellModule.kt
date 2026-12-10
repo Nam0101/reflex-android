@@ -23,9 +23,12 @@ internal fun shellModule(navigation: AppNavigation, onTabChange: () -> Unit): Mo
   single<OnboardingNavigation> { AppOnboardingNavigation(navigation) }
   single<PokedexNavigation> { AppPokedexNavigation(navigation) }
   screen<SplashRoute> { SplashViewModel(ResolveLaunchStep(get()), navigation::onLaunchStep, get()) }
-  screen<HomeRoute> {
+  screen<HomeRoute> { route ->
     val koin = getKoin()
-    TabNavigator(listOf(PokedexRoute, FavoritesRoute), koin::createScreen, onChange = onTabChange)
+    val tabs = listOf(PokedexRoute, FavoritesRoute)
+    // A snapshot from another version of the app may name a tab this one does not have.
+    val initialIndex = route.tab.takeIf { it in tabs.indices } ?: 0
+    TabNavigator(tabs, koin::createScreen, initialIndex, onChange = onTabChange)
   }
   single { ScreenNames(getKoin().routeTypes()) }
   factory<OfflineViewModel>()
