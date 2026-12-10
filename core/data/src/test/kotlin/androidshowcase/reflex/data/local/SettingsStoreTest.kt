@@ -10,7 +10,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -47,7 +49,8 @@ class SettingsStoreTest {
   fun `a value survives reopening the store`() = runBlocking {
     val first = newScope()
     openStore(first).updateData { SettingsProto(language = "vi", onboardingCompleted = true) }
-    first.cancel()
+    // The store lets go of its file only once its scope has ended: DataStore refuses a second store on it before.
+    first.coroutineContext.job.cancelAndJoin()
 
     assertEquals(SettingsProto("vi", true), openStore().data.first())
     assertTrue(problems.isEmpty())
