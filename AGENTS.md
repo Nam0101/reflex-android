@@ -61,8 +61,12 @@ Each step is done when its check holds.
 - Persisted values that are not rows go in a typed store: `createProtoStore` with a `@Serializable` class whose
   fields carry `@ProtoNumber`s (`SettingsProto` lists the evolution rules). An unreadable file is moved to
   `<file>.corrupt` and reported through `Platform.onStorageProblem`; a format change ships a `DataMigration`.
-- `IntrospectionSession.await` without a screen waits for running effects only; a value a stream delivers after
-  a write is not counted. In tests, wait for a screen and state (`act`, `precondition`), not for idle.
+- Idle means no task running and every stream past its first value (`EffectActivity`), for 50 ms since the last
+  effect ended: a value a stream delivers right after a task's write arrives in that time. `act` and `precondition`
+  match a state only once the app is idle, so they see the state the app settles on, not the empty list before its
+  first load; a state shown while a call is in flight is `begin`'s. A screen that is never idle (a task that waits
+  on the clock, a stream with no first value) times out every step on it: give a stream a first value, make such a
+  wait a stream. The timeout names what is still `busy`.
 - The introspection server exists only in `app/src/debug`; `app/src/release/.../DebugTools.kt` is its no-op twin.
   Change both signatures together. The abstract socket is reachable by any app on the device: keep it debug-only.
 - Room schemas are exported to `core/data/schemas` and committed. A schema change bumps the database version and

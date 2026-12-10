@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -23,20 +24,23 @@ import kotlinx.serialization.json.putJsonArray
  * - `{"cmd":"ls"}` → `{"ok":true,"name":…,"state":{…},"actions":[{"name":…,"title":…,"input":{schema}}]}`
  * - `{"cmd":"do","action":"selectTab","input":{"tab":"Favorites"}}` → `{"ok":true}`, with `"ignored":true` when
  *   the app accepted the action and did nothing (wrong moment: already loading, nothing selected yet).
- * - `{"cmd":"wait"}` blocks until no effect is running, `{"cmd":"wait","screen":"Pokedex","state":{…}}` until
- *   that screen is focused and its state contains `state` (see [containsSubset]). Both answer like `ls`, or with
- *   `"ok":false` and what was observed after `timeoutMs` (default 3000).
+ * - `{"cmd":"wait"}` blocks until the app is idle (see [await]), `{"cmd":"wait","screen":"Pokedex","state":{…}}`
+ *   until that screen is focused and its state contains `state` (see [containsSubset]), and with `"idle":true` as
+ *   well until both hold at once. All answer like `ls`, or with `"ok":false`, what was observed after `timeoutMs`
+ *   (default 3000) and the effects still `busy`.
  *
  * `ls` describes the focused (deepest) node; its actions include those lent by its ancestors, the
  * nearest container first. An unavailable action is refused with the list of available ones.
  *
- * [isIdle] says whether the app has effects in flight; without it `wait` never has to wait for them.
+ * [idleFor] says how long the app has had no effect in flight (null while one runs) and [busy] names those in flight;
+ * without them `wait` never waits for effects.
  * [onUi] runs an action on the thread the views send theirs from, and returns its result: a driver calls [handle]
  * from its own thread (a socket, a test), and an action run there would run `update` and start its effects off the
  * UI thread, racing with the navigation and the views.
  */
 class IntrospectionSession(
-  private val isIdle: () -> Boolean = { true },
+  private val idleFor: () -> Duration? = { Duration.INFINITE },
+  private val busy: () -> List<String> = { emptyList() },
   private val onUi: (() -> Boolean) -> Boolean = { it() },
   private val root: () -> IntrospectionNode,
 ) {
@@ -74,33 +78,48 @@ class IntrospectionSession(
   }
 
   /**
-   * With a [screen], waits for it to be focused with a state containing [state]. Without one, waits until the
-   * app has been idle for a short moment: effects are counted, but a value a stream delivers right after a
-   * write is not, so expect a screen and state wherever the outcome matters.
+   * Without a [screen], waits until the app is idle: no effect in flight, and none for [QUIET], the time a stream
+   * takes to deliver the value that follows a task's write. With a [screen], waits for it to be focused with a state
+   * containing [state]; with [idle] as well, for both at once, so the state matched is the one the app settles on and
+   * not one it passes through. One idle stretch covers both, so a driver pays [QUIET] at most once per step, and not
+   * at all after an action that started no effect.
    */
-  fun await(screen: String?, state: JsonElement?, timeout: Duration = DEFAULT_TIMEOUT): JsonObject {
+  fun await(
+    screen: String?,
+    state: JsonElement?,
+    timeout: Duration = DEFAULT_TIMEOUT,
+    idle: Boolean = screen == null,
+  ): JsonObject {
     val deadline = TimeSource.Monotonic.markNow() + timeout
-    var idleSince: TimeSource.Monotonic.ValueTimeMark? = null
     while (true) {
-      val observed = ls()
-      val reached = if (screen == null) {
-        idleSince = if (isIdle()) idleSince ?: TimeSource.Monotonic.markNow() else null
-        idleSince != null && idleSince.elapsedNow() >= QUIET
-      } else {
-        observed["name"] == JsonPrimitive(screen) && (state == null || observed.getValue("state").containsSubset(state))
+      val idleFor = if (idle) idleFor() else Duration.INFINITE
+      if (idleFor != null && idleFor >= QUIET) {
+        val observed = ls()
+        val matches = observed["name"] == JsonPrimitive(screen) &&
+          (state == null || observed.getValue("state").containsSubset(state))
+        if (screen == null || matches) return observed
       }
-      if (reached) return observed
-      if (deadline.hasPassedNow()) {
-        val expected = if (screen == null) "the app to be idle" else "screen $screen with state ⊇ ${state ?: "{}"}"
-        return buildJsonObject {
-          put("ok", false)
-          put("error", "Timed out after $timeout waiting for $expected")
-          put("name", observed.getValue("name"))
-          put("state", observed.getValue("state"))
-          put("actions", JsonArray(focus().second.map { JsonPrimitive(it.name) }))
-        }
-      }
-      Thread.sleep(POLL.inWholeMilliseconds)
+      if (deadline.hasPassedNow()) return timedOut(screen, state, idle, timeout)
+      // Idle but not for long enough: sleep until it would be, instead of asking again and again.
+      val pause = if (idleFor != null && idleFor < QUIET) maxOf(QUIET - idleFor, POLL) else POLL
+      Thread.sleep(pause.inWholeMilliseconds)
+    }
+  }
+
+  private fun timedOut(screen: String?, state: JsonElement?, idle: Boolean, timeout: Duration): JsonObject {
+    val expected = when {
+      screen == null -> "the app to be idle"
+      idle -> "screen $screen with state ⊇ ${state ?: "{}"} once the app is idle"
+      else -> "screen $screen with state ⊇ ${state ?: "{}"}"
+    }
+    val observed = ls()
+    return buildJsonObject {
+      put("ok", false)
+      put("error", "Timed out after $timeout waiting for $expected")
+      put("name", observed.getValue("name"))
+      put("state", observed.getValue("state"))
+      put("actions", JsonArray(focus().second.map { JsonPrimitive(it.name) }))
+      busy().takeIf { it.isNotEmpty() }?.let { put("busy", JsonArray(it.map(::JsonPrimitive))) }
     }
   }
 
@@ -116,11 +135,15 @@ class IntrospectionSession(
           if (name == null) failure("'do' needs an \"action\"", focus().second) else perform(name, request["input"])
         }
 
-        "wait" -> await(
-          screen = request["screen"]?.jsonPrimitive?.contentOrNull,
-          state = request["state"],
-          timeout = request["timeoutMs"]?.jsonPrimitive?.longOrNull?.milliseconds ?: DEFAULT_TIMEOUT,
-        )
+        "wait" -> {
+          val screen = request["screen"]?.jsonPrimitive?.contentOrNull
+          await(
+            screen = screen,
+            state = request["state"],
+            timeout = request["timeoutMs"]?.jsonPrimitive?.longOrNull?.milliseconds ?: DEFAULT_TIMEOUT,
+            idle = screen == null || request["idle"]?.jsonPrimitive?.booleanOrNull == true,
+          )
+        }
 
         else -> failure("Unknown cmd '$cmd'. Use \"ls\", \"do\" or \"wait\"", focus().second)
       }
@@ -161,11 +184,19 @@ fun introspectionRequest(cmd: String, action: String? = null, input: JsonElement
   input?.let { put("input", it) }
 }.toString()
 
-/** Builds a `wait` request line: for [screen] with [state], or for the app to be idle when [screen] is null. */
-fun introspectionWaitRequest(screen: String? = null, state: JsonElement? = null, timeout: Duration? = null): String =
-  buildJsonObject {
-    put("cmd", "wait")
-    screen?.let { put("screen", it) }
-    state?.let { put("state", it) }
-    timeout?.let { put("timeoutMs", it.inWholeMilliseconds) }
-  }.toString()
+/**
+ * Builds a `wait` request line: for [screen] with [state] (and, with [idle], the app idle at the same time), or for the
+ * app to be idle when [screen] is null.
+ */
+fun introspectionWaitRequest(
+  screen: String? = null,
+  state: JsonElement? = null,
+  timeout: Duration? = null,
+  idle: Boolean = false,
+): String = buildJsonObject {
+  put("cmd", "wait")
+  screen?.let { put("screen", it) }
+  state?.let { put("state", it) }
+  timeout?.let { put("timeoutMs", it.inWholeMilliseconds) }
+  if (idle) put("idle", true)
+}.toString()

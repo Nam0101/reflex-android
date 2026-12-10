@@ -18,8 +18,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** The session the CLI, the behavior tests and the debug socket server talk to. */
-fun ReflexApp.introspectionSession(): IntrospectionSession =
-  IntrospectionSession(isIdle = { isIdle }, onUi = ::onUi) { AppIntrospectionNode(this) }
+fun ReflexApp.introspectionSession(): IntrospectionSession = IntrospectionSession(idleFor = {
+  effects.idleFor
+}, busy = { effects.busy }, onUi = ::onUi) { AppIntrospectionNode(this) }
 
 /** One generated provider per module with `@Introspected` ViewModels; nothing is registered by hand. */
 private val nodeProviders: List<IntrospectionNodeProvider> by lazy {

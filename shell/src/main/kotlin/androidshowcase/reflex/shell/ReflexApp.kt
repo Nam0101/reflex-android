@@ -31,7 +31,8 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   val navigator = StackNavigator(::createScreen) { screenViews.topChanged() }
   private val navigation = AppNavigation(navigator)
 
-  private val effects = EffectActivity()
+  /** The effects in flight, for drivers to wait on instead of sleeping (`introspectionSession`). */
+  internal val effects = EffectActivity()
 
   /** One Koin instance per app, never the global one: the CLI and the behavior tests run several apps. */
   @PublishedApi
@@ -61,9 +62,6 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
 
   /** True until the first screen is decided; Android keeps the system splash up meanwhile. */
   val isLaunching: Boolean get() = navigator.screens.value.lastOrNull()?.route == SplashRoute
-
-  /** False while a task runs or a stream waits for its first value. Drivers wait on it instead of sleeping. */
-  val isIdle: Boolean get() = effects.isIdle
 
   /**
    * Runs [block] on the UI thread and waits for it, as a tap in a view runs: for drivers on a thread of their own (the

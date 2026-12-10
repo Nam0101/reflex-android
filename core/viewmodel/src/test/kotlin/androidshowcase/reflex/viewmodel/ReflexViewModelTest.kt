@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReflexViewModelTest {
@@ -118,6 +119,8 @@ class ReflexViewModelTest {
     vm.start() // one task, and a stream that is busy until its first value
     advanceUntilIdle()
     assertEquals(false, activity.isIdle)
+    assertEquals(null, activity.idleFor)
+    assertTrue(activity.busy.single().startsWith("CounterViewModel stream")) { "${activity.busy}" }
     ticks.emit(1)
     advanceUntilIdle()
     assertEquals(true, activity.isIdle)
