@@ -33,7 +33,9 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
 ) : ScreenModel {
   private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
   private val mutableState = MutableStateFlow(initialState)
-  private val streams = ConcurrentHashMap<Any, Job>()
+
+  /** The running tasks and streams that have a key: one per key. */
+  private val keyed = ConcurrentHashMap<Any, Job>()
   private val activity = parentScope.coroutineContext[EffectActivity]
   private val started = AtomicBoolean(false)
 
@@ -89,7 +91,10 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
     when (effect) {
       is Effect.Task -> {
         val done = activity?.begin()
-        scope.launch { effect.block()?.let(::dispatch) }.invokeOnCompletion { done?.invoke() }
+        val job = scope.launch(start = CoroutineStart.LAZY) { effect.block()?.let { val _ = dispatch(it) } }
+        job.invokeOnCompletion { done?.invoke() }
+        effect.key?.let { key -> replace(key, job) }
+        job.start()
       }
 
       is Effect.Stream -> {
@@ -101,16 +106,18 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
             done?.invoke()
           }
         }
-        streams.put(effect.key, job)?.cancel()
-        // A stream that ended is forgotten, unless a newer one already took its key.
-        job.invokeOnCompletion {
-          streams.remove(effect.key, job)
-          done?.invoke()
-        }
+        job.invokeOnCompletion { done?.invoke() }
+        replace(effect.key, job)
         job.start()
       }
 
-      is Effect.Cancel -> streams.remove(effect.key)?.cancel()
+      is Effect.Cancel -> keyed.remove(effect.key)?.cancel()
     }
+  }
+
+  /** Makes [job] the one running with [key], cancelling the one before; an ended job is forgotten unless replaced. */
+  private fun replace(key: Any, job: Job) {
+    keyed.put(key, job)?.cancel()
+    job.invokeOnCompletion { keyed.remove(key, job) }
   }
 }
