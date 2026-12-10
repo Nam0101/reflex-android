@@ -22,29 +22,29 @@ internal class HomeStack(val routes: List<Route>, val tab: Int? = null)
  * Where the app goes. It implements the navigation ports of every feature, so no feature knows what comes
  * next, and it owns the rule that deep links and restored screens open over Home.
  */
-internal class AppNavigation(private val navigator: StackNavigator) :
+internal class AppNavigation(val root: StackNavigator) :
   OnboardingNavigation,
   PokedexNavigation {
   private val pendingHomeStack = AtomicReference<HomeStack?>(null)
 
-  private val home: TabNavigator? get() = navigator.screens.value.firstOrNull()?.model as? TabNavigator
+  private val home: TabNavigator? get() = root.screens.value.firstOrNull()?.model as? TabNavigator
 
-  override fun languageChosen() = navigator.push(OnboardingRoute)
+  override fun languageChosen() = root.push(OnboardingRoute)
 
   override fun onboardingFinished() = goHome()
 
-  override fun openPokemon(id: Int) = navigator.push(PokemonDetailRoute(id))
+  override fun openPokemon(id: Int) = root.push(PokemonDetailRoute(id))
 
   fun onLaunchStep(step: LaunchStep) = when (step) {
-    LaunchStep.ChooseLanguage -> navigator.replaceAll(LanguageRoute)
-    LaunchStep.Onboarding -> navigator.replaceAll(OnboardingRoute)
+    LaunchStep.ChooseLanguage -> root.replaceAll(LanguageRoute)
+    LaunchStep.Onboarding -> root.replaceAll(OnboardingRoute)
     LaunchStep.Home -> goHome()
   }
 
   /** Home stays alive with its state; before Home is reachable the stack waits for it. */
   fun showOverHome(stack: HomeStack) {
     if (home != null) {
-      navigator.replaceAboveRoot(*stack.routes.toTypedArray())
+      root.replaceAboveRoot(*stack.routes.toTypedArray())
       selectTab(stack.tab)
     } else {
       pendingHomeStack.set(stack)
@@ -53,14 +53,14 @@ internal class AppNavigation(private val navigator: StackNavigator) :
 
   /** The screens over Home and the selected tab; null before Home. */
   fun homeStack(): HomeStack? {
-    val screens = navigator.screens.value
+    val screens = root.screens.value
     val home = screens.firstOrNull()?.model as? TabNavigator ?: return null
     return HomeStack(screens.drop(1).map { it.route }, home.selectedIndex.value)
   }
 
   private fun goHome() {
     val stack = pendingHomeStack.getAndSet(null)
-    navigator.replaceAll(HomeRoute, *stack?.routes.orEmpty().toTypedArray())
+    root.replaceAll(HomeRoute, *stack?.routes.orEmpty().toTypedArray())
     selectTab(stack?.tab)
   }
 

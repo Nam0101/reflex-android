@@ -3,6 +3,7 @@ package androidshowcase.reflex.shell
 import androidshowcase.reflex.data.local.ReflexDatabase
 import androidshowcase.reflex.data.local.StorageProblem
 import androidshowcase.reflex.data.remote.defaultHttpEngine
+import androidshowcase.reflex.domain.platform.Analytics
 import androidshowcase.reflex.domain.platform.LanguageApplier
 import androidx.room3.RoomDatabase
 import io.ktor.client.engine.HttpClientEngine
@@ -24,6 +25,7 @@ class Platform(
   /** A store file that could not be read (corrupt, failed migration). The store went on with its defaults. */
   val onStorageProblem: (StorageProblem) -> Unit,
   val languageApplier: LanguageApplier,
+  val analytics: Analytics,
   val httpEngine: () -> HttpClientEngine = ::defaultHttpEngine,
   val httpLogger: ((String) -> Unit)? = null,
   /** Time and chance are services too: the CLI and behavior tests pass a clock they move and a seeded random. */

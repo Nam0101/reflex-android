@@ -41,6 +41,9 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
   /** Languages the app asked the platform to apply, in order. */
   val appliedLanguages: MutableList<AppLanguage> = CopyOnWriteArrayList()
 
+  /** The analytics events the app logged, in order. Kept across [relaunch], like the backend that received them. */
+  val analytics = RecordedAnalytics()
+
   /** Store files the app could not read. A behavior test fails on one it did not expect. */
   val storageProblems: MutableList<StorageProblem> = CopyOnWriteArrayList()
 
@@ -87,6 +90,7 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
       storageDir = dataDir.toString(),
       onStorageProblem = { storageProblems += it },
       languageApplier = { appliedLanguages += it },
+      analytics = analytics,
       httpEngine = { fixtures.engine },
       clock = clock,
       // The same sequence on every launch: a journey that depends on chance is still reproducible.

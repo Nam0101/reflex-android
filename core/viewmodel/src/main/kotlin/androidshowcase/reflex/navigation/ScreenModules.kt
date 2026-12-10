@@ -46,8 +46,15 @@ inline fun <reified R : Route> KoinDefinition<out ScreenModel>.opens() {
 }
 
 /** A route type registered with [screen], with the serializer that carries its routes across process death. */
-class RouteType<R : Route>(private val type: KClass<R>, private val serializer: KSerializer<R>) {
+class RouteType<R : Route>(val type: KClass<R>, private val serializer: KSerializer<R>) {
   fun registerIn(routes: PolymorphicModuleBuilder<Route>) = routes.subclass(type, serializer)
+
+  /**
+   * The screen's name for analytics: the route's serial name without its package and `Route` suffix (`PokedexRoute`
+   * is `Pokedex`). The serialization plugin writes that name as a constant at compile time, so it survives R8, which
+   * renames the class itself in a release build.
+   */
+  val screenName: String get() = serializer.descriptor.serialName.substringAfterLast('.').removeSuffix("Route")
 }
 
 /** Every route type registered with [screen]. */

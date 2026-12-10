@@ -30,6 +30,7 @@ internal fun dataModule(platform: Platform, effects: EffectActivity): Module = m
   // ViewModels report their effects to [effects] through the scope they run on.
   single { UiScope(platform.uiScope.coroutineContext + effects) }
   single { platform.languageApplier }
+  single { platform.analytics }
   single { platform.clock }
   single { platform.random }
   single { createHttpClient(platform.httpEngine(), logger = platform.httpLogger) } onClose { it?.close() }

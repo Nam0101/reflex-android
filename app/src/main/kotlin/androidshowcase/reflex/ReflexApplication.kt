@@ -53,6 +53,8 @@ private fun androidPlatform(context: Context, okHttp: Lazy<OkHttpClient>) = Plat
   storageDir = context.filesDir.absolutePath,
   onStorageProblem = { Log.e("Storage", "Unreadable store file, starting from defaults: $it", it.cause) },
   languageApplier = AppCompatLanguageApplier,
+  // Logcat until an analytics backend (Firebase, Amplitude) is wired in here.
+  analytics = { event, params -> Log.i("Analytics", "$event $params") },
   httpEngine = { okHttpEngine(okHttp.value) },
   httpLogger = if (BuildConfig.DEBUG) { message -> Log.d("Http", message) } else null,
 )
