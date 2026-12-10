@@ -22,7 +22,7 @@ class StackNavigatorTest {
   }
 
   private val models = mutableMapOf<Route, Model>()
-  private val navigator = StackNavigator { route -> Model().also { models[route] = it } }
+  private val navigator = StackNavigator(factory = { route -> Model().also { models[route] = it } })
 
   @Test
   fun `push starts the new screen, pop closes it, the root is never popped`() {
@@ -60,5 +60,26 @@ class StackNavigatorTest {
     assertEquals(0, models.getValue(Page("a")).closed)
     assertEquals(1, models.getValue(Page("b")).closed)
     assertEquals(1, models.getValue(Page("c")).started)
+  }
+
+  @Test
+  fun `replaceTop swaps the top screen in one change, and onChange sees each change before new screens start`() {
+    val events = mutableListOf<String>()
+    val navigator = StackNavigator(
+      factory = { route ->
+        object : ScreenModel {
+          override fun start() {
+            events += "start ${(route as Page).name}"
+          }
+        }
+      },
+      onChange = { events += "change" },
+    )
+    navigator.replaceAll(Page("a"))
+    navigator.push(Page("b"))
+    navigator.replaceTop(Page("c"))
+
+    assertEquals(listOf(Page("a"), Page("c")), navigator.screens.value.map { it.route })
+    assertEquals(listOf("change", "start a", "change", "start b", "change", "start c"), events)
   }
 }

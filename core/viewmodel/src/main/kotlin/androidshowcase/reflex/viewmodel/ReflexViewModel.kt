@@ -24,7 +24,8 @@ import kotlinx.coroutines.launch
  * - [update]: the only place state changes. Every path converges there.
  * - Services (network, storage, platform) come in through the constructor as interfaces.
  *
- * The owner (a navigator) calls [start] once after construction and [close] when the screen leaves.
+ * The owner (a navigator) calls [start] once after construction and [close] when the screen leaves; a tab's owner
+ * also calls [tabSelected] each time the tab is selected.
  */
 abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
   initialState: State,
@@ -49,6 +50,12 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
   protected open fun onStart(): List<Effect<Message>> = emptyList()
 
   /**
+   * The message [update] gets each time the screen's tab is selected (refresh what may have changed elsewhere); null,
+   * the default, sends none. Only a screen hosted by a `TabNavigator` hears it.
+   */
+  protected open fun onTabSelected(): Message? = null
+
+  /**
    * Returns the next state and the effects to run. Must be pure and fast: no I/O, no navigation,
    * no service calls (put those in effects). Under contention it can run more than once per message.
    */
@@ -56,6 +63,10 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
 
   final override fun start() {
     if (started.compareAndSet(false, true)) onStart().forEach(::run)
+  }
+
+  final override fun tabSelected() {
+    onTabSelected()?.let { val _ = dispatch(it) }
   }
 
   override fun close() = scope.cancel()

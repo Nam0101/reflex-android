@@ -44,6 +44,7 @@ class TabNavigatorNode(private val navigator: TabNavigator, private val resolve:
     if (index < 0) throw IntrospectionException("Unknown tab '${input.tab}'. Tabs: ${tabNames.joinToString()}")
     navigator.send(TabNavigator.Action.SelectTab(index))
   }
+  private val goBack = action("goBack", "Go back") { navigator.send(TabNavigator.Action.GoBack) }
 
   override val name = "Tabs"
 
@@ -55,7 +56,9 @@ class TabNavigatorNode(private val navigator: TabNavigator, private val resolve:
 
   override val actions = emptyList<IntrospectionAction>()
 
-  override val lentActions = listOf(selectTab)
+  /** Back on a tab other than the first returns to the first; a stack above lends its own goBack first. */
+  override val lentActions: List<IntrospectionAction>
+    get() = if (navigator.canGoBack) listOf(selectTab, goBack) else listOf(selectTab)
 
   override val child: IntrospectionNode get() = resolve(navigator.selected.model)
 }
