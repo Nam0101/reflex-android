@@ -9,8 +9,18 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 internal fun Project.configureKotlinJvm() {
   tasks.withType<KotlinJvmCompile>().configureEach {
+    // compileTestKotlin, compileDebugUnitTestKotlin, compileDebugAndroidTestKotlin.
+    val isTest = name.contains("Test")
     compilerOptions {
       jvmTarget.set(JvmTarget.JVM_21)
+      freeCompilerArgs.addAll(
+        // Every result must be used or dropped on purpose (`val _ =`): a Result<T, AppError> nobody reads is a lost
+        // error. Kotlin checks only the standard library's functions by default; `full` checks ours too. Tests call
+        // for the side effect and assert afterwards, so the check is off there.
+        "-Xreturn-value-checker=${if (isTest) "disable" else "full"}",
+        // Reports `==` that is always false between unrelated data classes, data objects, value classes and enums.
+        "-Xstrict-equality-for-structural-classes",
+      )
     }
   }
 }

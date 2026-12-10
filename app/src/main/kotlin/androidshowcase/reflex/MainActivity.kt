@@ -39,7 +39,8 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun openDeepLink(intent: Intent?) {
-    intent?.dataString?.let(reflexApp::openDeepLink)
+    // A link the app does not handle opens the app as it was.
+    intent?.dataString?.let { val _ = reflexApp.openDeepLink(it) }
   }
 
   private companion object {

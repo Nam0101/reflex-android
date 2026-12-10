@@ -39,6 +39,7 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
   val state: StateFlow<State> = mutableState.asStateFlow()
 
   /** Returns false when [update] ignored the action: it returned the same state and no effect. */
+  @IgnorableReturnValue
   fun send(action: Action): Boolean = dispatch(viewAction(action))
 
   /** Wraps a public action into the internal message type, by convention `Message.ViewAction(action)`. */
@@ -59,6 +60,7 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
 
   override fun close() = scope.cancel()
 
+  @IgnorableReturnValue
   private fun dispatch(message: Message): Boolean {
     var effects: List<Effect<Message>> = emptyList()
     var changed = false

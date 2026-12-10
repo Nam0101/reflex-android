@@ -112,7 +112,7 @@ private fun HeadlessSession.run(line: String): String = when {
 }
 
 private fun HeadlessSession.settle() {
-  handle(introspectionWaitRequest(timeout = SETTLE_TIMEOUT))
+  val _ = handle(introspectionWaitRequest(timeout = SETTLE_TIMEOUT))
 }
 
 /** Accepts protocol JSON as is, or `ls` / `do <action> [json]` / `wait [screen [json]]`. Null when it is neither. */
@@ -180,6 +180,7 @@ private class Device(private val packageName: String, private val port: Int) {
     socket.getInputStream().bufferedReader().readLine() ?: throw IOException("the app closed the connection")
   }
 
+  @IgnorableReturnValue
   private fun adb(vararg command: String): ByteArray {
     val process = try {
       ProcessBuilder("adb", *command).redirectError(ProcessBuilder.Redirect.INHERIT).start()
