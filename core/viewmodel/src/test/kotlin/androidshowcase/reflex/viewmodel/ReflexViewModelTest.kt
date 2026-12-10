@@ -42,6 +42,8 @@ class ReflexViewModelTest {
 
     override fun onStart() = listOf(task { Message.Started }, stream<Message>("ticks", ticks.map { Message.Tick(it) }))
 
+    override fun onTabSelected() = Message.ViewAction(Action.Increment)
+
     override fun update(state: State, message: Message): Next<State, Message> = when (message) {
       is Message.ViewAction -> when (message.action) {
         Action.Increment -> state.copy(count = state.count + 1).next()
@@ -89,6 +91,14 @@ class ReflexViewModelTest {
     vm.send(CounterViewModel.Action.Load)
     advanceUntilIdle()
     assertEquals(null, vm.state.value.loaded)
+  }
+
+  @Test
+  fun `a tab selected sends the screen's onTabSelected message through update`() = runTest {
+    val vm = CounterViewModel(vmScope(), MutableSharedFlow())
+    vm.tabSelected()
+    vm.tabSelected()
+    assertEquals(2, vm.state.value.count)
   }
 
   @Test

@@ -11,6 +11,9 @@ interface ScreenModel : AutoCloseable {
   /** Called once by the owning navigator after the screen is published. */
   fun start() {}
 
+  /** Called by a [TabNavigator] each time this screen's tab is selected, and for the first tab after [start]. */
+  fun tabSelected() {}
+
   override fun close() {}
 }
 

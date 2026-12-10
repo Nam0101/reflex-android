@@ -66,6 +66,6 @@ internal class AppNavigation(private val navigator: StackNavigator) :
 
   private fun selectTab(index: Int?) {
     val home = home ?: return
-    if (index != null && index in home.tabs.indices) home.send(TabNavigator.Action.SelectTab(index))
+    if (index != null && index in home.tabs.indices) home.select(index)
   }
 }

@@ -18,6 +18,7 @@ import androidshowcase.reflex.navigation.Screen
 import androidshowcase.reflex.navigation.StackNavigator
 import androidshowcase.reflex.navigation.TabNavigator
 import androidshowcase.reflex.shell.SplashViewModel
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -91,6 +92,8 @@ private fun ScreenContent(screen: Screen, onBack: () -> Unit) {
 @Composable
 private fun HomeTabs(tabs: TabNavigator) {
   val selectedIndex by tabs.selectedIndex.collectAsStateWithLifecycle()
+  // Back on another tab returns to the first one; on the first, the system handles it (Android leaves the app).
+  BackHandler(enabled = selectedIndex != 0) { tabs.send(TabNavigator.Action.GoBack) }
   // Keeps each tab's scroll position while another tab is shown.
   val saveableStateHolder = rememberSaveableStateHolder()
   Scaffold(
