@@ -4,6 +4,7 @@ import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
 import java.util.concurrent.Executors
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
@@ -108,7 +109,7 @@ class IntrospectionSessionTest {
   fun `an action the ViewModel ignores is reported, and wait answers when the screen and state are reached`() {
     val door = DoorNode(DoorViewModel())
     var idle = false
-    val session = IntrospectionSession(isIdle = { idle }) { door }
+    val session = IntrospectionSession(idleFor = { if (idle) Duration.INFINITE else null }) { door }
     fun call(line: String) = Json.parseToJsonElement(session.handle(line)).jsonObject
 
     val timedOut = call("""{"cmd":"wait","screen":"Door","state":{"open":true},"timeoutMs":20}""")
@@ -121,6 +122,23 @@ class IntrospectionSessionTest {
     assertTrue(call("""{"cmd":"wait","screen":"Door","state":{"open":true}}""")["ok"]!!.jsonPrimitive.boolean)
     idle = true
     assertTrue(call("""{"cmd":"wait"}""")["ok"]!!.jsonPrimitive.boolean)
+  }
+
+  @Test
+  fun `wait with idle matches only the state the app settles on, and a timeout names what is still busy`() {
+    val door = DoorNode(DoorViewModel())
+    var idleFor: Duration? = null
+    val session = IntrospectionSession(idleFor = { idleFor }, busy = { listOf("Door task 'open'") }) { door }
+    fun call(line: String) = Json.parseToJsonElement(session.handle(line)).jsonObject
+    val closedOnceIdle = """{"cmd":"wait","screen":"Door","state":{"open":false},"idle":true,"timeoutMs":30}"""
+
+    val busy = call(closedOnceIdle)
+    assertFalse(busy.flag("ok")) // the state matches, but the app has not settled
+    assertEquals("""["Door task 'open'"]""", busy["busy"].toString())
+    assertTrue(call(closedOnceIdle.replace(""","idle":true""", "")).flag("ok")) // the state alone is enough
+
+    idleFor = Duration.INFINITE
+    assertTrue(call(closedOnceIdle).flag("ok"))
   }
 
   @Test

@@ -90,7 +90,7 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
   private fun run(effect: Effect<Message>) {
     when (effect) {
       is Effect.Task -> {
-        val done = activity?.begin()
+        val done = activity?.begin("${javaClass.simpleName} task${effect.key?.let { " '$it'" }.orEmpty()}")
         val job = scope.launch(start = CoroutineStart.LAZY) { effect.block()?.let { val _ = dispatch(it) } }
         job.invokeOnCompletion { done?.invoke() }
         effect.key?.let { key -> replace(key, job) }
@@ -99,7 +99,7 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
 
       is Effect.Stream -> {
         // A stream counts as busy until its first value: the screen is still loading until then.
-        val done = activity?.begin()
+        val done = activity?.begin("${javaClass.simpleName} stream '${effect.key}' before its first value")
         val job = scope.launch(start = CoroutineStart.LAZY) {
           effect.flow.collect {
             dispatch(it)

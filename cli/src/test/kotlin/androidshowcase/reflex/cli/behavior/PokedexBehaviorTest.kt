@@ -96,7 +96,7 @@ class PokedexBehaviorTest : BehaviorTest() {
   fun `a slow server shows the loading state until the Pokemon arrives`() {
     session.fixtures.delay("pokemon/25", 300.milliseconds)
     onboard()
-    app.act("open", """{"id":25}""", expect = "PokemonDetail", state = """{"isLoading":true,"pokemon":null}""")
+    app.begin("open", """{"id":25}""", expect = "PokemonDetail", state = """{"isLoading":true,"pokemon":null}""")
     app.ignored("retry")
     app.precondition("PokemonDetail", """{"isLoading":false,"pokemon":{"name":"pikachu"}}""")
   }
