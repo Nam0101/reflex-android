@@ -20,8 +20,8 @@ import org.koin.plugin.module.dsl.factory
  * services. [onTabChange] hears each switch of the tabs, as the root navigator's onChange hears each of its changes.
  */
 internal fun shellModule(navigation: AppNavigation, onTabChange: () -> Unit): Module = module {
-  single<OnboardingNavigation> { navigation }
-  single<PokedexNavigation> { navigation }
+  single<OnboardingNavigation> { AppOnboardingNavigation(navigation) }
+  single<PokedexNavigation> { AppPokedexNavigation(navigation) }
   screen<SplashRoute> { SplashViewModel(ResolveLaunchStep(get()), navigation::onLaunchStep, get()) }
   screen<HomeRoute> {
     val koin = getKoin()
