@@ -6,20 +6,20 @@ import androidshowcase.reflex.domain.model.PokemonSummary
 import androidshowcase.reflex.domain.repository.PokemonRepository
 import androidshowcase.reflex.introspection.ActionTitle
 import androidshowcase.reflex.introspection.Introspected
+import androidshowcase.reflex.navigation.UiScope
 import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
 import androidshowcase.reflex.viewmodel.task
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
 
 @Introspected
 class PokedexViewModel(
   private val pokemon: PokemonRepository,
   private val navigation: PokedexNavigation,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<PokedexViewModel.State, PokedexViewModel.Action, PokedexViewModel.Message>(State(), scope) {
   @Serializable
   data class State(

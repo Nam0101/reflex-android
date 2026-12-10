@@ -2,6 +2,7 @@
 // Android (:app) and the CLI both build a ReflexApp; only the Platform they pass differs.
 plugins {
   alias(libs.plugins.reflex.jvm.library)
+  alias(libs.plugins.koin.compiler)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
 }

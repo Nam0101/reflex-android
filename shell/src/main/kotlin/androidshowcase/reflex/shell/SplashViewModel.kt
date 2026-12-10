@@ -4,11 +4,11 @@ import androidshowcase.reflex.domain.model.LaunchStep
 import androidshowcase.reflex.domain.usecase.ResolveLaunchStep
 import androidshowcase.reflex.introspection.Introspected
 import androidshowcase.reflex.navigation.Route
+import androidshowcase.reflex.navigation.UiScope
 import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
 import androidshowcase.reflex.viewmodel.task
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,7 +19,7 @@ data object SplashRoute : Route
 class SplashViewModel(
   private val resolveLaunchStep: ResolveLaunchStep,
   private val onResolved: (LaunchStep) -> Unit,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<SplashViewModel.State, Nothing, SplashViewModel.Message>(State(), scope) {
   @Serializable
   data class State(val step: LaunchStep? = null)
