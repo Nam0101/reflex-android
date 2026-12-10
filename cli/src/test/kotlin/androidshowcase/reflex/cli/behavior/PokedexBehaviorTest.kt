@@ -1,7 +1,11 @@
 package androidshowcase.reflex.cli.behavior
 
+import androidshowcase.reflex.domain.model.PokemonSummary
+import androidshowcase.reflex.domain.repository.FavoritesRepository
+import androidshowcase.reflex.shell.HostApi
 import io.ktor.http.HttpStatusCode
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 class PokedexBehaviorTest : BehaviorTest() {
@@ -30,6 +34,16 @@ class PokedexBehaviorTest : BehaviorTest() {
     app.act("goBack", expect = "Favorites", state = """{"items":[]}""")
 
     app.act("selectTab", """{"tab":"Pokedex"}""", expect = "Pokedex", state = """{"endReached":true}""")
+  }
+
+  @Test
+  @OptIn(HostApi::class)
+  fun `the Favorites tab shows a favorite saved elsewhere at once`() {
+    onboard()
+    app.act("selectTab", """{"tab":"Favorites"}""", expect = "Favorites", state = """{"isLoading":false,"items":[]}""")
+    val squirtle = PokemonSummary(7, "squirtle", spriteUrl = "", artworkUrl = "")
+    runBlocking { session.app.service<FavoritesRepository>().add(squirtle) }
+    app.precondition("Favorites", """{"items":[{"id":7,"name":"squirtle"}]}""")
   }
 
   @Test
