@@ -14,12 +14,14 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.Modifier
 
-private const val INTROSPECTION = "androidshowcase.reflex.introspection"
+/** The app's root package: the processor names the runtime's types by string, since it cannot depend on them. */
+private const val BASE_PACKAGE = "androidshowcase.reflex"
+private const val INTROSPECTION = "$BASE_PACKAGE.introspection"
 private const val INTROSPECTED = "$INTROSPECTION.Introspected"
 private const val ACTION_TITLE = "$INTROSPECTION.ActionTitle"
 private const val NODE_PROVIDER = "$INTROSPECTION.IntrospectionNodeProvider"
-private const val VIEW_MODEL = "androidshowcase.reflex.viewmodel.ReflexViewModel"
-private const val SCREEN_MODEL = "androidshowcase.reflex.navigation.ScreenModel"
+private const val VIEW_MODEL = "$BASE_PACKAGE.viewmodel.ReflexViewModel"
+private const val SCREEN_MODEL = "$BASE_PACKAGE.navigation.ScreenModel"
 private const val SERIALIZABLE = "kotlinx.serialization.Serializable"
 private const val PROVIDER_CLASS = "GeneratedIntrospectionNodes"
 
