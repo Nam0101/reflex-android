@@ -163,4 +163,5 @@ class ResolveFoo(private val repository: FooRepository) {
 }
 ```
 
-Build it in the Koin registration: `screen<FooRoute> { FooViewModel(ResolveFoo(get()), get(UiScope)) }`.
+Bind it in the feature's Koin module (`factory { ResolveFoo(get()) }`) and take it as a constructor parameter:
+`factory<FooViewModel>().opens<FooRoute>()` then checks it at build time like any other dependency.

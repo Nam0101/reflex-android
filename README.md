@@ -99,7 +99,7 @@ Core (`ResolveLaunchStep`) behind the system splash screen. Each card takes the 
 class FavoritesViewModel(
   private val favorites: FavoritesRepository,
   private val navigation: PokedexNavigation,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<State, Action, Message>(State(), scope) {
   @Serializable
   data class State(val items: List<PokemonSummary> = emptyList(), val isLoading: Boolean = true, val error: AppError? = null)
@@ -265,22 +265,23 @@ reflex-android
 
 | Area | Libraries |
 | --- | --- |
-| Language & build | Kotlin 2.4.21, Gradle 9.9.0, AGP 9.5.1, KSP 2.3.13, JVM 21, version catalog, type-safe project accessors |
-| UI | Compose BOM 2026.09.00 (Material 3), Navigation 3 1.2.1, Lifecycle 2.11.0, Activity Compose 1.13.0, SplashScreen 1.2.0, AppCompat 1.8.0 (per-app locales), Coil 3.6.3, Palette 1.1.0 |
-| Data | Ktor 3.6.1 (OkHttp), kotlinx.serialization 1.12.0, Room 3.0.3 + bundled SQLite 2.7.1, DataStore 1.3.0 |
+| Language & build | Kotlin 2.5.0, Gradle 9.9.3, AGP 9.5.3, KSP 2.3.15, JVM 21, version catalog, type-safe project accessors |
+| UI | Compose BOM 2026.12.00 (Material 3), Navigation 3 1.2.2, Lifecycle 2.11.1, Activity Compose 1.13.0, SplashScreen 1.2.0, AppCompat 1.8.0 (per-app locales), Coil 3.7.0, Palette 1.1.0 |
+| Data | Ktor 3.6.2 (OkHttp), kotlinx.serialization 1.13.0, Room 3.0.3 + bundled SQLite 2.7.1, DataStore 1.3.0 |
 | Async & errors | kotlinx.coroutines 1.11.0, kotlin-result 2.3.1 |
-| Dependency injection | Koin 4.2.2 (core, DSL) |
+| Dependency injection | Koin 4.2.2 (core, DSL) + Koin compiler plugin 1.3.0-Beta1 (graph checked at build time) |
 | Testing | JUnit 6.1.3, kotlinx-coroutines-test, Ktor MockEngine, behavior tests over the introspection protocol |
 | Performance | Baseline Profile + Macrobenchmark 1.5.0, ProfileInstaller, R8 |
-| Quality | Spotless 8.11.0 + ktlint 1.8.0, GitHub Actions, Dependabot |
+| Quality | Spotless 8.12.0 + ktlint 1.8.0, GitHub Actions, Dependabot |
 
-Min SDK 26, target and compile SDK 37. Versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+Min SDK 26, target SDK 37, compile SDK 37.2. Versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
 ## Adding a feature
 
 1. Route + ViewModel (`State`, `Action`, `Message`, pure `update`) in a JVM feature module.
 2. `@Introspected` on the ViewModel: KSP generates its introspection node, one action per `Action` subclass.
-3. Register it with `screen<Route> { }` in the feature's Koin module and in the Compose host.
+3. Register it with `factory<FooViewModel>().opens<FooRoute>()` in the feature's Koin module, and its view with
+   `view<FooViewModel> { FooScreen(it) }` in the feature's `-ui` module.
 4. A stateless Compose screen in the feature's `-ui` module.
 5. A behavior test that walks the journey, with fixtures for its HTTP calls.
 
@@ -290,14 +291,18 @@ Min SDK 26, target and compile SDK 37. Versions live in [`gradle/libs.versions.t
 
 - **Koin at the edge.** `Platform` (what Android provides) → `dataModule` (data) → one module per feature
   (screens), loaded into a `koinApplication` each `ReflexApp` owns. ViewModels keep plain constructors and never
-  call Koin; there is no global instance and no generated DI code.
+  call Koin; there is no global instance. The Koin compiler plugin checks every `factory<FooViewModel>()` against
+  the graph at build time, so a missing binding fails the build instead of the screen.
+- **Overlays over the navigator.** What covers every screen (the offline popup) is an `Overlay` the app root holds,
+  not a route, so it stays over whatever opens beneath it and the introspection driver meets it as a user does.
 - **JVM, not KMP.** Core modules are Kotlin/JVM so they run headless and in plain JUnit. Moving them to
   Kotlin Multiplatform later is mostly a build change.
 - **Process death.** The first screen always comes from launch rules (language chosen? onboarding done?). Once on
   Home, the routes above it and the selected tab are kept in saved instance state (`ReflexApp.saveNavigation`) and
   reopened; screens reload their data instead of restoring their state.
 - **Debug-only socket.** Any app on a device can reach an abstract socket, so the introspection server ships only
-  in debug builds; release has a no-op twin.
+  in debug builds and the `qa` build type (release for testers, applicationId `.qa`), and refuses every client but
+  adb, root and the app itself; release has a no-op twin.
 
 ## Credits
 
