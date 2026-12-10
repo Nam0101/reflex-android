@@ -40,7 +40,18 @@ android {
       signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
+    // A release build for testers: minified and signed like release, with the debug introspection server compiled
+    // in so `reflex --package androidshowcase.reflex.qa` drives it. Its own applicationId installs it beside the
+    // store build, and Play refuses it as an update of the real listing.
+    create("qa") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".qa"
+      matchingFallbacks += "release"
+    }
   }
+
+  // qa takes the debug introspection server instead of the release no-op.
+  sourceSets.named("qa") { kotlin.directories.add("src/debug/kotlin") }
 
   buildFeatures {
     buildConfig = true
