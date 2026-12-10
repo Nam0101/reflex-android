@@ -6,7 +6,6 @@ import androidshowcase.reflex.feature.pokedex.FavoritesRoute
 import androidshowcase.reflex.feature.pokedex.PokedexNavigation
 import androidshowcase.reflex.feature.pokedex.PokedexRoute
 import androidshowcase.reflex.navigation.TabNavigator
-import androidshowcase.reflex.navigation.UiScope
 import androidshowcase.reflex.navigation.createScreen
 import androidshowcase.reflex.navigation.screen
 import org.koin.core.module.Module
@@ -16,7 +15,7 @@ import org.koin.dsl.module
 internal fun shellModule(navigation: AppNavigation): Module = module {
   single<OnboardingNavigation> { navigation }
   single<PokedexNavigation> { navigation }
-  screen<SplashRoute> { SplashViewModel(ResolveLaunchStep(get()), navigation::onLaunchStep, get(UiScope)) }
+  screen<SplashRoute> { SplashViewModel(ResolveLaunchStep(get()), navigation::onLaunchStep, get()) }
   screen<HomeRoute> {
     val koin = getKoin()
     TabNavigator(listOf(PokedexRoute, FavoritesRoute), koin::createScreen)

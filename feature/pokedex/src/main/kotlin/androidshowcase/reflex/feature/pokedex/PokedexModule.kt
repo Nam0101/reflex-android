@@ -1,13 +1,13 @@
 package androidshowcase.reflex.feature.pokedex
 
-import androidshowcase.reflex.navigation.UiScope
-import androidshowcase.reflex.navigation.screen
+import androidshowcase.reflex.navigation.opens
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.factory
 
 /** The pokedex screens. The shell loads this module and implements [PokedexNavigation]. */
 fun pokedexModule(): Module = module {
-  screen<PokedexRoute> { PokedexViewModel(get(), get(), get(UiScope)) }
-  screen<FavoritesRoute> { FavoritesViewModel(get(), get(), get(UiScope)) }
-  screen<PokemonDetailRoute> { route -> PokemonDetailViewModel(route.id, get(), get(), get(UiScope)) }
+  factory<PokedexViewModel>().opens<PokedexRoute>()
+  factory<FavoritesViewModel>().opens<FavoritesRoute>()
+  factory<PokemonDetailViewModel>().opens<PokemonDetailRoute>()
 }

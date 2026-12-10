@@ -8,4 +8,6 @@ dependencies {
   api(libs.kotlinx.coroutines.core)
   api(libs.kotlinx.serialization.core)
   api(libs.koin.core)
+  // @InjectedParam: the route a screen is opened with.
+  api(libs.koin.annotations)
 }

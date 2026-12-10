@@ -28,7 +28,7 @@ private val StorageScope = named("storageScope")
  */
 internal fun dataModule(platform: Platform, effects: EffectActivity): Module = module {
   // ViewModels report their effects to [effects] through the scope they run on.
-  single(UiScope) { CoroutineScope(platform.uiScope.coroutineContext + effects) }
+  single { UiScope(platform.uiScope.coroutineContext + effects) }
   single { platform.languageApplier }
   single { platform.clock }
   single { platform.random }

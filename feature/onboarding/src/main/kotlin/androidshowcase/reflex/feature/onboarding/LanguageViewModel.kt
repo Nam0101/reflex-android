@@ -6,13 +6,13 @@ import androidshowcase.reflex.domain.platform.LanguageApplier
 import androidshowcase.reflex.domain.repository.SettingsRepository
 import androidshowcase.reflex.introspection.ActionTitle
 import androidshowcase.reflex.introspection.Introspected
+import androidshowcase.reflex.navigation.UiScope
 import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
 import androidshowcase.reflex.viewmodel.task
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
@@ -21,7 +21,7 @@ class LanguageViewModel(
   private val settings: SettingsRepository,
   private val languageApplier: LanguageApplier,
   private val navigation: OnboardingNavigation,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<LanguageViewModel.State, LanguageViewModel.Action, LanguageViewModel.Message>(State(), scope) {
   @Serializable
   data class State(

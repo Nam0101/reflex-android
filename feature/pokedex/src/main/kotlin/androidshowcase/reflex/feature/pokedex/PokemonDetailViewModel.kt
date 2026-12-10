@@ -5,6 +5,7 @@ import androidshowcase.reflex.domain.model.PokemonDetail
 import androidshowcase.reflex.domain.repository.FavoritesRepository
 import androidshowcase.reflex.domain.repository.PokemonRepository
 import androidshowcase.reflex.introspection.Introspected
+import androidshowcase.reflex.navigation.UiScope
 import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
@@ -12,20 +13,22 @@ import androidshowcase.reflex.viewmodel.stream
 import androidshowcase.reflex.viewmodel.task
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import org.koin.core.annotation.InjectedParam
 
 @Introspected
 class PokemonDetailViewModel(
-  private val id: Int,
+  @InjectedParam route: PokemonDetailRoute,
   private val pokemon: PokemonRepository,
   private val favorites: FavoritesRepository,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<PokemonDetailViewModel.State, PokemonDetailViewModel.Action, PokemonDetailViewModel.Message>(
-  State(id = id, artworkUrl = pokemon.artworkUrl(id)),
+  State(id = route.id, artworkUrl = pokemon.artworkUrl(route.id)),
   scope,
 ) {
+  private val id = route.id
+
   @Serializable
   data class State(
     val id: Int,

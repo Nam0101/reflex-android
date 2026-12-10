@@ -19,13 +19,16 @@ class WiringTest {
   private val viewModels = coreSources.flatMap { VIEW_MODEL.findAll(it).map { match -> match.groupValues[1] } }
 
   @Test
-  fun `every screen ViewModel is created by a Koin screen and has a view in ReflexHost`() {
+  fun `every screen ViewModel opens a route and has a view in ReflexHost`() {
     assertTrue(viewModels.isNotEmpty()) { "No @Introspected ViewModel found under $root: did the layout change?" }
     val host = File(root, "app/src/main/kotlin").walkTopDown().first { it.name == "ReflexHost.kt" }.readText()
     val problems = viewModels.flatMap { viewModel ->
       listOfNotNull(
-        "$viewModel: not created in any Koin screen<Route> { } block".takeUnless {
-          coreSources.any { Regex("""screen<\w+>\s*\{[^}]*\b$viewModel\(""").containsMatchIn(it) }
+        "$viewModel: opens no route (factory<$viewModel>().opens<Route>() or screen<Route> { })".takeUnless {
+          coreSources.any {
+            Regex("""factory<$viewModel>\(\)\.opens<\w+>\(\)""").containsMatchIn(it) ||
+              Regex("""screen<\w+>\s*\{[^}]*\b$viewModel\(""").containsMatchIn(it)
+          }
         },
         "$viewModel: no 'is $viewModel ->' view branch in ReflexHost.kt".takeUnless { "is $viewModel ->" in host },
       )
