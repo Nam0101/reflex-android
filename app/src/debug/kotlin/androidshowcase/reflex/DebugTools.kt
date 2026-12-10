@@ -42,7 +42,7 @@ internal object DebugTools {
     }
   }
 
-  private fun serve(client: LocalSocket, session: IntrospectionSession) = client.use {
+  private fun serve(client: LocalSocket, session: IntrospectionSession): Unit = client.use {
     try {
       val reader = it.inputStream.bufferedReader()
       val writer = it.outputStream.bufferedWriter()
