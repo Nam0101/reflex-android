@@ -34,7 +34,8 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   private val effects = EffectActivity()
 
   /** One Koin instance per app, never the global one: the CLI and the behavior tests run several apps. */
-  private val koin = koinApplication {
+  @PublishedApi
+  internal val koin = koinApplication {
     allowOverride(false)
     modules(
       dataModule(platform, effects),
@@ -72,6 +73,10 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
     val dispatcher = platform.uiScope.coroutineContext[ContinuationInterceptor] ?: return block()
     return runBlocking(dispatcher) { block() }
   }
+
+  /** What the app's graph holds for [T] (a repository, a queue to flush), for a host or a test: see [HostApi]. */
+  @HostApi
+  inline fun <reified T : Any> service(): T = koin.get()
 
   /** Returns false for links the app does not handle. Before Home is reachable the link waits for it. */
   fun openDeepLink(uri: String): Boolean {
