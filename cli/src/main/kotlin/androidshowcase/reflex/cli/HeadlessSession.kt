@@ -11,7 +11,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -28,6 +30,10 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
   val dataDir: Path = Files.createTempDirectory("reflex-headless")
   private val mainThread = Executors.newSingleThreadExecutor { Thread(it, "reflex-main").apply { isDaemon = true } }
   private val mainDispatcher = mainThread.asCoroutineDispatcher()
+
+  /** Where ViewModels run, like `Dispatchers.Main.immediate`: work started on the main thread runs at once. */
+  private val uiDispatcher =
+    ImmediateDispatcher(mainThread.submit<Thread> { Thread.currentThread() }.get(), mainDispatcher)
 
   /** Time as the app sees it: `clock.advanceDays(1)` is tomorrow. It keeps its value across [relaunch]. */
   val clock = FakeClock()
@@ -50,7 +56,7 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
    * Calls the app on its main thread, where Android calls it from (`saveNavigation`, `restoreNavigation`,
    * `openDeepLink`). From any other thread such a call races with the navigation the app is doing.
    */
-  fun <T> onMain(block: ReflexApp.() -> T): T = runBlocking(mainDispatcher) { app.block() }
+  fun <T> onMain(block: ReflexApp.() -> T): T = runBlocking(uiDispatcher) { app.block() }
 
   /** Kills and restarts the app on the same disk, like a process restart. */
   fun relaunch() {
@@ -72,7 +78,7 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
     scope.cancel()
   }
 
-  private fun newScope() = CoroutineScope(SupervisorJob() + mainDispatcher)
+  private fun newScope() = CoroutineScope(SupervisorJob() + uiDispatcher)
 
   private fun newApp() = ReflexApp(
     Platform(
@@ -91,4 +97,16 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
   private companion object {
     const val RANDOM_SEED = 42
   }
+}
+
+/**
+ * `Dispatchers.Main.immediate` for the headless main [thread]: a coroutine started there runs at once until it
+ * suspends, as one an Android tap starts does; from any other thread it is queued on [queued]. A plain dispatcher
+ * would queue every effect instead, and run them in an order no device does.
+ */
+private class ImmediateDispatcher(private val thread: Thread, private val queued: CoroutineDispatcher) :
+  CoroutineDispatcher() {
+  override fun isDispatchNeeded(context: CoroutineContext) = Thread.currentThread() !== thread
+
+  override fun dispatch(context: CoroutineContext, block: Runnable) = queued.dispatch(context, block)
 }

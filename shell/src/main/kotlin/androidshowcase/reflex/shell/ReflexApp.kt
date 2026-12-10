@@ -8,6 +8,8 @@ import androidshowcase.reflex.navigation.StackNavigator
 import androidshowcase.reflex.navigation.createScreen
 import androidshowcase.reflex.navigation.routeTypes
 import androidshowcase.reflex.viewmodel.EffectActivity
+import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.runBlocking
 import org.koin.dsl.koinApplication
 
 /**
@@ -18,7 +20,7 @@ import org.koin.dsl.koinApplication
  * It only wires the parts together: [AppNavigation] decides where the app goes, `shellModule` and the feature
  * modules create the screens, [NavigationSnapshots] carries the stack across process death.
  */
-class ReflexApp(platform: Platform) : AutoCloseable {
+class ReflexApp(private val platform: Platform) : AutoCloseable {
   val navigator = StackNavigator(::createScreen)
   private val navigation = AppNavigation(navigator)
 
@@ -36,6 +38,15 @@ class ReflexApp(platform: Platform) : AutoCloseable {
 
   /** False while a task runs or a stream waits for its first value. Drivers wait on it instead of sleeping. */
   val isIdle: Boolean get() = effects.isIdle
+
+  /**
+   * Runs [block] on the UI thread and waits for it, as a tap in a view runs: for drivers on a thread of their own (the
+   * debug socket, the CLI). Called on the UI thread, it runs [block] at once.
+   */
+  internal fun <T> onUi(block: () -> T): T {
+    val dispatcher = platform.uiScope.coroutineContext[ContinuationInterceptor] ?: return block()
+    return runBlocking(dispatcher) { block() }
+  }
 
   /** Returns false for links the app does not handle. Before Home is reachable the link waits for it. */
   fun openDeepLink(uri: String): Boolean {
