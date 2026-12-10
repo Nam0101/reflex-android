@@ -12,15 +12,31 @@ README.md has the module map and commands.
   (see `LanguageApplier`) and implement it in `:app` (`ReflexApplication.androidPlatform`).
 - Navigation is Core state. `StackNavigator` / `TabNavigator` own the screens; Compose only draws them with
   Navigation 3. A ViewModel navigates by calling its feature's navigation interface (`PokedexNavigation`) from an
-  effect; `AppNavigation` in the shell implements those interfaces.
+  effect; the shell implements each one in its own class (`AppPokedexNavigation`) over `AppNavigation`, which keeps
+  only the rules they share (launch, Home and its tabs, deep links over Home).
 - `update(state, message)` is pure: it returns the next state plus effects (`task`, `stream`, `Effect.Cancel`).
-  Every suspend call and side effect runs inside an effect and reports back as a `Message`.
+  Every suspend call and side effect runs inside an effect and reports back as a `Message`. `task(key) { }`
+  replaces the running task with that key (a search as the user types). State that several screens nest (a
+  drawing canvas, a pager) has its own `update` returning a `Step` (`Changed`, `Run`, `Ignored`), which each
+  screen folds into its own state with `embed`.
 - Errors are values: repositories return `Result<T, AppError>`; `catchingRemote` / `catchingLocal` (and
   `Flow.catchingLocal()`) rethrow `CancellationException` and fatal errors (`nonFatalOrThrow`). State exposes
   `AppError?`; views map it to text with `errorMessage`.
 - Dependencies are constructor parameters, wired with the Koin DSL: data and platform ports in
-  `shell/DataModule.kt`, screens in each feature's module (`pokedexModule`) with `screen<Route> { }`. ViewModels
-  never call Koin, so tests construct them by hand. Each `ReflexApp` owns a `koinApplication`; never `startKoin`.
+  `shell/DataModule.kt`, screens in each feature's module (`pokedexModule`) as
+  `factory<FooViewModel>().opens<FooRoute>()`, the ViewModel taking its route as `@InjectedParam` and its scope as
+  `UiScope`. The Koin compiler plugin checks those constructors against the graph at build time (`KOIN-D001`); a
+  `screen<Route> { }` lambda escapes the check, so it is kept for what a constructor cannot express (Splash, the
+  Home tabs). ViewModels never call Koin, so tests construct them by hand. Each `ReflexApp` owns a
+  `koinApplication`; never `startKoin`.
+- What covers every screen (no network, a forced update) is an `Overlay` in `ReflexApp.overlays`, not a route: it
+  states its presence (`Hidden`, `Banner`, `Modal`), the host draws it over the navigator, and introspection
+  focuses a modal one as a user meets it (`OfflineViewModel`). Work that lasts as long as the app (a log, a sync)
+  is an `AppService`, bound with `single { } bind AppService::class` and cancelled when the app closes.
+- Analytics go through the `Analytics` port. `screen_view` and `tab_click` are logged by the shell from navigation
+  (`ScreenAnalytics.kt`); a screen logs only what its user does.
+- A host (Android, the CLI) or a behavior test that needs what no screen shows reaches the Koin graph with
+  `ReflexApp.service<T>()`, behind the `@HostApi` opt-in. Do not add a `ReflexApp` property for a test.
 
 ## Adding a screen
 
@@ -36,20 +52,23 @@ Each step is done when its check holds.
    action per `Action` subclass, named after it (`ToggleFavorite` → `toggleFavorite`); add `@ActionTitle("…")` when
    the words of the name are not what the user sees. Never write a node by hand. Check: every button or gesture
    in the view is an `Action` subclass, named as a verb.
-4. **Register** the screen in two places: `screen<YourRoute> { }` in the feature's Koin module, and `ScreenContent`
-   (or `HomeTabs`) in `app/.../ui/ReflexHost.kt`. A new feature also adds its module to `modules(...)` in
-   `ReflexApp`, its navigation port to `AppNavigation`, and the KSP plugin with
-   `ksp(projects.core.introspectionProcessor)` to its `build.gradle.kts`. Check: `WiringTest` in `:cli:test` is
-   green, and `reflex headless`, then `ls` on the screen, prints its name, state and actions.
+4. **Register** the screen in two places: `factory<YourViewModel>().opens<YourRoute>()` in the feature's Koin
+   module, and `view<YourViewModel> { YourScreen(it) }` in the `screenViews { }` of the feature's `-ui` module
+   (`pokedexViews()`). A new feature also adds its module to `modules(...)` in `ReflexApp`, its views to `views` in
+   `app/.../ui/ReflexHost.kt`, a class implementing its navigation port (bound in `shellModule`), and the
+   `koin-compiler` and KSP plugins with `ksp(projects.core.introspectionProcessor)` to its `build.gradle.kts`.
+   Check: the build passes the Koin compile check, `WiringTest` in `:cli:test` is green, and `reflex headless`,
+   then `ls` on the screen, prints its name, state and actions.
 5. **View** in the feature's `-ui` module: a binding composable that collects `state` with
    `collectAsStateWithLifecycle`, and a stateless `XxxContent(state, onAction)` with a `@Preview`. Check: the view
    holds no logic beyond layout; strings exist in `values` and `values-vi`.
 6. **Behavior test** in `cli/src/test/.../behavior`: a user journey through `precondition` / `act` / `ignored` /
-   `refused`, asserting JSON subsets of state. `act` fails when the app ignores the action (`update` returned the
-   same state and no effect); assert that with `ignored`. Every HTTP call needs a fixture file named after its
-   request under `cli/src/main/resources/fixtures` (`FixtureHttp` documents the naming; `reflex headless --record`
-   saves one from the real server). Check: `./gradlew :cli:test` green, and the test goes red when you break the
-   behavior it covers.
+   `refused`, asserting JSON subsets of state. `act` and `precondition` match once the app is idle (see Gotchas);
+   `begin` is for a state shown while a call is in flight. `act` fails when the app ignores the action (`update`
+   returned the same state and no effect); assert that with `ignored`. Every HTTP call needs a fixture file named
+   after its request under `cli/src/main/resources/fixtures` (`FixtureHttp` documents the naming; `reflex headless
+   --record` saves one from the real server). Check: `./gradlew :cli:test` green, and the test goes red when you
+   break the behavior it covers.
 
 ## Gotchas
 
@@ -68,7 +87,18 @@ Each step is done when its check holds.
   on the clock, a stream with no first value) times out every step on it: give a stream a first value, make such a
   wait a stream. The timeout names what is still `busy`.
 - The introspection server exists only in `app/src/debug`; `app/src/release/.../DebugTools.kt` is its no-op twin.
-  Change both signatures together. The abstract socket is reachable by any app on the device: keep it debug-only.
+  Change both signatures together. The `qa` build type (`./gradlew :app:assembleQa`) is release with the debug
+  server compiled in, for testers, under its own applicationId (`androidshowcase.reflex.qa`); never upload it. Any
+  app on the device can reach the abstract socket, so it refuses every client but adb (shell), root and the app
+  itself; keep it out of release all the same.
+- The Koin compiler plugin skips a constructor parameter that has a default value: the default wins even when Koin
+  has a definition. A dependency a ViewModel takes from Koin has no default (tests pass a fake). The plugin is
+  `1.3.0-Beta1` because 1.2.x on Kotlin 2.5 misses `factoryOf` in its compile check; move to a stable release that
+  covers the Kotlin version when one ships.
+- Main sources compile with `-Xreturn-value-checker=full`: a result dropped by accident is a warning. Drop one on
+  purpose with `val _ = …`; mark a function whose result is optional `@IgnorableReturnValue`
+  (`ReflexViewModel.send`). Tests compile without the checker.
+- ktlint 1.8.0 cannot parse Kotlin 2.5's bracket destructuring (`val [a, b] = …`): keep parentheses.
 - Room schemas are exported to `core/data/schemas` and committed. A schema change bumps the database version and
   ships a migration; there is no destructive fallback.
 - `config/compose/compose_compiler_config.conf` marks domain models and every feature `State` as stable. Keep them
@@ -92,5 +122,6 @@ Each step is done when its check holds.
 - `./gradlew :cli:installDist`, then `cli/build/install/reflex/bin/reflex headless`, gives an interactive headless
   app: `ls`, `do <action> [json]`, `wait [screen [json]]`, `advance 1d`, `relaunch`. Each command answers once the
   app is idle, so a script can pipe its lines in without sleeping.
-- On a device (debug build): `reflex ls|do|wait|screenshot|reset --package <applicationId>`. The CLI runs
-  `adb forward` to `<applicationId>.introspection` itself; pass the id of the variant you installed.
+- On a device (debug or qa build): `reflex ls|do|wait|screenshot|reset --package <applicationId>`. The CLI runs
+  `adb forward` to `<applicationId>.introspection` itself; pass the id of the variant you installed
+  (`androidshowcase.reflex.qa` for qa).

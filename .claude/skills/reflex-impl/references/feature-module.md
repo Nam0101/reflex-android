@@ -13,6 +13,8 @@ feature/<name>/src/main/kotlin/<pkgpath>/feature/<name>/<Screen>ViewModel.kt    
 feature/<name>/src/test/kotlin/<pkgpath>/feature/<name>/<Screen>ViewModelTest.kt
 feature/<name>-ui/build.gradle.kts
 feature/<name>-ui/src/main/kotlin/<pkgpath>/feature/<name>/ui/<Screen>Screen.kt
+feature/<name>-ui/src/main/kotlin/<pkgpath>/feature/<name>/ui/<Name>Views.kt     fun <name>Views() = screenViews { }
+shell/src/main/kotlin/<pkgpath>/shell/App<Name>Navigation.kt                     implements <Name>Navigation
 feature/<name>-ui/src/main/res/values/strings.xml
 feature/<name>-ui/src/main/res/values-vi/strings.xml
 cli/src/test/kotlin/<pkgpath>/cli/behavior/<Name>BehaviorTest.kt
@@ -24,6 +26,7 @@ cli/src/test/kotlin/<pkgpath>/cli/behavior/<Name>BehaviorTest.kt
 // Core side of the <name> feature: ViewModels, routes, navigation port; KSP generates the introspection nodes. Pure JVM.
 plugins {
   alias(libs.plugins.reflex.jvm.library)
+  alias(libs.plugins.koin.compiler)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
 }
@@ -64,11 +67,20 @@ another feature module.
 ```kotlin
 /** The <name> screens. The shell loads this module and implements [<Name>Navigation]. */
 fun <name>Module(): Module = module {
-  screen<FooRoute> { FooViewModel(get(), get(), get(UiScope)) }
+  factory<FooViewModel>().opens<FooRoute>()
 }
 ```
 
-A function, never a `val` (AGENTS.md explains why).
+A function, never a `val` (AGENTS.md explains why). `factory` is `org.koin.plugin.module.dsl.factory`.
+
+`<Name>Views.kt`:
+
+```kotlin
+/** The views of the <name> screens, for the app host to add to its own. */
+fun <name>Views(): ScreenViews = screenViews {
+  view<FooViewModel> { FooScreen(it) }
+}
+```
 
 ## Edits to existing files
 
@@ -77,8 +89,9 @@ A function, never a `val` (AGENTS.md explains why).
 | `settings.gradle.kts` | `include(":feature:<name>")` in the Core block, `include(":feature:<name>-ui")` in the Mobile block |
 | `shell/build.gradle.kts` | `api(projects.feature.<name>)` |
 | `app/build.gradle.kts` | `implementation(projects.feature.<name>Ui)` (type-safe accessor camel-cases `-ui`) |
-| `shell/.../ReflexApp.kt` | append `<name>Module()` to `modules(...)`; implement `<Name>Navigation` and bind it in `shellModule()` (navigation.md) |
-| `app/.../ui/ReflexHost.kt` | one `ScreenContent` (or `HomeTabs`) branch per ViewModel |
+| `shell/.../ReflexApp.kt` | append `<name>Module()` to `modules(...)` |
+| `shell/.../ShellModule.kt` | `single<<Name>Navigation> { App<Name>Navigation(navigation) }` (navigation.md) |
+| `app/.../ui/ReflexHost.kt` | append `<name>Views()` to `views` |
 | `shell/.../DataModule.kt` | bind any new repository or port (data.md) |
 
 `config/compose/compose_compiler_config.conf` already marks `<pkg>.feature.**.State` and `<pkg>.domain.**` stable.
@@ -88,5 +101,6 @@ A state class outside those packages needs its own line, and must stay immutable
 
 - `./gradlew :feature:<name>:test` compiles the Core module with no Android on the classpath.
 - `./gradlew :app:assembleDebug` compiles the `-ui` module and the host.
-- `./gradlew :cli:test`: `WiringTest` lists any `@Introspected` ViewModel missing from Koin or `ReflexHost`. Without
-  the `ksp(...)` line the nodes are not generated and the first behavior test fails with "No introspection node".
+- `./gradlew :cli:test`: `WiringTest` lists any `@Introspected` ViewModel that opens no route or has no
+  `view<VM> { }`. Without the `ksp(...)` line the nodes are not generated and the first behavior test fails with
+  "No introspection node"; without the `koin-compiler` plugin `factory<VM>()` throws when the screen opens.
