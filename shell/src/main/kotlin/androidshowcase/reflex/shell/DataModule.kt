@@ -14,7 +14,9 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -36,7 +38,11 @@ internal fun dataModule(platform: Platform, effects: EffectActivity): Module = m
   single { platform.random }
   single { createHttpClient(platform.httpEngine(), logger = platform.httpLogger) } onClose { it?.close() }
   single { ReflexDatabase.build(platform.databaseBuilder()) } onClose { it?.close() }
-  single(StorageScope) { CoroutineScope(SupervisorJob() + Dispatchers.IO) } onClose { it?.cancel() }
+  // Closing waits for the stores to let go of their files: a relaunch (headless) opens them again at once, and
+  // DataStore refuses a second store on a file still held. Only headless runs close the app.
+  single(StorageScope) { CoroutineScope(SupervisorJob() + Dispatchers.IO) } onClose { scope ->
+    scope?.let { runBlocking { it.coroutineContext.job.cancelAndJoin() } }
+  }
 
   single<PokemonRepository> { PokemonRepositoryImpl(inject()) }
   single<FavoritesRepository> {
