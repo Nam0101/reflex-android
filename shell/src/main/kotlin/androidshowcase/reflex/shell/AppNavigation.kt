@@ -2,10 +2,7 @@ package androidshowcase.reflex.shell
 
 import androidshowcase.reflex.domain.model.LaunchStep
 import androidshowcase.reflex.feature.onboarding.LanguageRoute
-import androidshowcase.reflex.feature.onboarding.OnboardingNavigation
 import androidshowcase.reflex.feature.onboarding.OnboardingRoute
-import androidshowcase.reflex.feature.pokedex.PokedexNavigation
-import androidshowcase.reflex.feature.pokedex.PokemonDetailRoute
 import androidshowcase.reflex.navigation.Route
 import androidshowcase.reflex.navigation.StackNavigator
 import androidshowcase.reflex.navigation.TabNavigator
@@ -19,21 +16,15 @@ data object HomeRoute : Route
 internal class HomeStack(val routes: List<Route>, val tab: Int? = null)
 
 /**
- * Where the app goes. It implements the navigation ports of every feature, so no feature knows what comes
- * next, and it owns the rule that deep links and restored screens open over Home.
+ * The navigation rules every feature shares: the launch, Home and its tabs, and the rule that deep links and
+ * restored screens open over Home. Each feature's navigation port has its own class over this one
+ * ([AppOnboardingNavigation], [AppPokedexNavigation]), so no feature knows what comes next and this class does not
+ * grow with every feature.
  */
-internal class AppNavigation(val root: StackNavigator) :
-  OnboardingNavigation,
-  PokedexNavigation {
+internal class AppNavigation(val root: StackNavigator) {
   private val pendingHomeStack = AtomicReference<HomeStack?>(null)
 
   private val home: TabNavigator? get() = root.screens.value.firstOrNull()?.model as? TabNavigator
-
-  override fun languageChosen() = root.push(OnboardingRoute)
-
-  override fun onboardingFinished() = goHome()
-
-  override fun openPokemon(id: Int) = root.push(PokemonDetailRoute(id))
 
   fun onLaunchStep(step: LaunchStep) = when (step) {
     LaunchStep.ChooseLanguage -> root.replaceAll(LanguageRoute)
@@ -58,7 +49,8 @@ internal class AppNavigation(val root: StackNavigator) :
     return HomeStack(screens.drop(1).map { it.route }, home.selectedIndex.value)
   }
 
-  private fun goHome() {
+  /** Home as the only screen, with what waited for it on top. */
+  fun goHome() {
     val stack = pendingHomeStack.getAndSet(null)
     root.replaceAll(HomeRoute, *stack?.routes.orEmpty().toTypedArray())
     selectTab(stack?.tab)
