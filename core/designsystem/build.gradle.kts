@@ -9,5 +9,6 @@ android {
 
 dependencies {
   api(projects.core.domain)
+  api(projects.core.viewmodel)
   api(libs.androidx.compose.material.icons.core)
 }
