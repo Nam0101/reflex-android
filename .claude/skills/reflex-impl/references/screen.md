@@ -38,14 +38,14 @@ import androidshowcase.reflex.viewmodel.next
 import androidshowcase.reflex.viewmodel.task
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import kotlinx.coroutines.CoroutineScope
+import androidshowcase.reflex.navigation.UiScope
 import kotlinx.serialization.Serializable
 
 @Introspected
 class FooViewModel(
   private val repository: FooRepository,
   private val navigation: FooNavigation,
-  scope: CoroutineScope,
+  scope: UiScope,
 ) : ReflexViewModel<FooViewModel.State, FooViewModel.Action, FooViewModel.Message>(State(), scope) {
   @Serializable
   data class State(
@@ -129,12 +129,13 @@ sees it as ignored.
 
 1. Koin, the feature's `<Name>Module.kt`:
    ```kotlin
-   screen<FooRoute> { FooViewModel(get(), get(), get(UiScope)) }
-   screen<FooDetailRoute> { route -> FooDetailViewModel(route.id, get(), get(UiScope)) }
+   factory<FooViewModel>().opens<FooRoute>()
+   factory<FooDetailViewModel>().opens<FooDetailRoute>() // takes @InjectedParam route: FooDetailRoute
    ```
-   `get(UiScope)` is always the scope argument. A use case is built inline: `FooViewModel(LoadFoo(get()), ...)`.
-2. `app/src/main/kotlin/<pkg>/ui/ReflexHost.kt`: `is FooViewModel -> FooScreen(model)` in `ScreenContent` (pushed
-   screens with a back arrow take `onBack`: `FooDetailScreen(model, onBack)`), or in `HomeTabs` for a tab.
+   The scope parameter is always `scope: UiScope`. The compiler plugin checks every constructor parameter against the
+   graph; one with a default value is skipped (the default wins), so a dependency from Koin has no default.
+2. The feature's `<Name>Views.kt`: `view<FooViewModel> { FooScreen(it) }` (pushed screens with a back arrow take
+   `onBack`: `view<FooDetailViewModel> { FooDetailScreen(it, onBack) }`). Tabs register the same way.
 3. If the screen navigates, the shell implements its port: see navigation.md.
 
 `WiringTest` (`:cli:test`) fails when either registration is missing.
@@ -185,7 +186,7 @@ private fun FooPreview() = ReflexTheme {
 - Lazy lists always pass `key` and `contentType`. Expensive per-item work (image palette) is cached off the main
   thread (`rememberArtworkColor`).
 - Edge-to-edge is on: a full-screen pushed view handles `statusBarsPadding` / `navigationBarsPadding` itself; tab
-  content gets the Scaffold padding from `HomeTabs`.
+  content gets the Scaffold padding from `HomeTabs` in the host.
 
 ## Strings
 
@@ -217,7 +218,7 @@ import androidshowcase.reflex.domain.repository.FooRepository
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import kotlinx.coroutines.CoroutineScope
+import androidshowcase.reflex.navigation.UiScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -257,7 +258,7 @@ class FooViewModelTest {
 }
 
 /** Not a child of the test job: a never-ending stream would otherwise keep runTest waiting. */
-private fun TestScope.vmScope() = CoroutineScope(StandardTestDispatcher(testScheduler))
+private fun TestScope.vmScope() = UiScope(StandardTestDispatcher(testScheduler))
 ```
 
 Call `vm.start()` yourself: the navigator does it in the app. Test `update` branches that are easy to get wrong:
@@ -290,7 +291,9 @@ class FooBehaviorTest : BehaviorTest() {
 ```
 
 - `precondition(screen, state)` waits for a screen; `act(action, input, expect, state)` acts then waits (`expect`
-  defaults to the current screen) and fails when the app ignored the action; `ignored(action, input)` asserts the
+  defaults to the current screen) and fails when the app ignored the action. Both match only once the app is idle,
+  so they see the state it settles on; `begin(action, input, expect, state)` acts and matches a state shown while
+  a call is still in flight (with `session.fixtures.delay`); `ignored(action, input)` asserts the
   app accepted it and did nothing (`update` returned `state.next()`); `refused(action, input)` asserts the app
   rejects it (unavailable action, bad input).
 - State is a JSON subset: objects match on the keys given; arrays must match in size, each element as a subset
