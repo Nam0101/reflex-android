@@ -15,7 +15,10 @@ import org.opentest4j.AssertionFailedError
 /**
  * Test SDK over the introspection protocol: it sees only what the UI sees (screen name, state,
  * actions). [precondition] and [act] wait for a few seconds (the protocol's `wait`), then fail with the last
- * observed screen and the journey so far. No sleeps, no "wait for element".
+ * observed screen, the effects still running and the journey so far. No sleeps, no "wait for element".
+ *
+ * They match a state only once the app is idle, the state a user would see settle, not one the app passes
+ * through on its way (the empty list before the first load). [begin] is for a state shown while a call is in flight.
  *
  * Expected state is a JSON subset: objects match when every expected key matches, arrays when they
  * have the same size and every element matches.
@@ -25,10 +28,10 @@ class ReflexDriver(private val send: (String) -> String, private val timeout: Du
 
   fun ls(): JsonObject = request(introspectionRequest("ls"))
 
-  /** Waits until the focused screen is [screen] and its state contains [state]. */
+  /** Waits until the focused screen is [screen], its state contains [state] and the app is idle. */
   fun precondition(screen: String, state: String = "{}") {
     journey += "precondition $screen $state"
-    await(screen, state)
+    await(screen, state, idle = true)
   }
 
   /** Does [action] like a user would, then waits for [expect] (default: the same screen) with [state]. */
@@ -38,7 +41,20 @@ class ReflexDriver(private val send: (String) -> String, private val timeout: Du
     val response = perform(action, input)
     if (!response.flag("ok")) fail("action refused: $response", ls())
     if (response.flag("ignored")) fail("the app ignored '$action': use ignored() if that is the behavior", ls())
-    await(screen, state)
+    await(screen, state, idle = true)
+  }
+
+  /**
+   * Like [act], without waiting for the app to be idle: [action] starts a call the server holds, and [state] is what
+   * the screen shows while it is in flight. The next [precondition] or [act] waits for its outcome.
+   */
+  fun begin(action: String, input: String? = null, expect: String? = null, state: String = "{}") {
+    journey += "begin $action ${input.orEmpty()}".trim()
+    val screen = expect ?: ls().name
+    val response = perform(action, input)
+    if (!response.flag("ok")) fail("action refused: $response", ls())
+    if (response.flag("ignored")) fail("the app ignored '$action'", ls())
+    await(screen, state, idle = false)
   }
 
   /** Expects the app to accept [action] and do nothing: the wrong moment for it (loading, nothing selected). */
@@ -58,8 +74,8 @@ class ReflexDriver(private val send: (String) -> String, private val timeout: Du
   private fun perform(action: String, input: String?) =
     request(introspectionRequest("do", action, input?.let(Json::parseToJsonElement)))
 
-  private fun await(screen: String, state: String) {
-    val observed = request(introspectionWaitRequest(screen, Json.parseToJsonElement(state), timeout))
+  private fun await(screen: String, state: String, idle: Boolean) {
+    val observed = request(introspectionWaitRequest(screen, Json.parseToJsonElement(state), timeout, idle))
     if (!observed.flag("ok")) fail("expected screen $screen with state ⊇ $state", observed)
   }
 
@@ -72,6 +88,7 @@ class ReflexDriver(private val send: (String) -> String, private val timeout: Du
       appendLine("  observed: ${observed.name} ${observed["state"]}")
       val actions = (observed["actions"] as? JsonArray)?.map { (it as? JsonObject)?.get("name") ?: it }
       appendLine("  actions:  $actions")
+      observed["busy"]?.let { appendLine("  busy:     $it") }
       appendLine("  journey:")
       journey.forEachIndexed { i, step -> appendLine("    ${i + 1}. $step") }
     },
