@@ -3,4 +3,7 @@
     <string name="app_name">Reflex</string>
     <string name="tab_pokedex">Pokédex</string>
     <string name="tab_favorites">Favorites</string>
+    <string name="offline_title">No internet connection</string>
+    <string name="offline_message">Check your Wi-Fi or mobile data. The app carries on as soon as you are back online.</string>
+    <string name="offline_retry">Try again</string>
 </resources>

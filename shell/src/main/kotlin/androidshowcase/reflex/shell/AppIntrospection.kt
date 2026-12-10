@@ -5,6 +5,7 @@ import androidshowcase.reflex.introspection.IntrospectionException
 import androidshowcase.reflex.introspection.IntrospectionNode
 import androidshowcase.reflex.introspection.IntrospectionNodeProvider
 import androidshowcase.reflex.introspection.IntrospectionSession
+import androidshowcase.reflex.introspection.OverlaysNode
 import androidshowcase.reflex.introspection.StackNavigatorNode
 import androidshowcase.reflex.introspection.TabNavigatorNode
 import androidshowcase.reflex.introspection.action
@@ -49,5 +50,6 @@ private class AppIntrospectionNode(private val app: ReflexApp) : IntrospectionNo
     },
   )
 
-  override val child: IntrospectionNode = StackNavigatorNode(app.navigator, ::resolveNode)
+  override val child: IntrospectionNode =
+    OverlaysNode(StackNavigatorNode(app.navigator, ::resolveNode), app.overlays.map { it to resolveNode(it) })
 }

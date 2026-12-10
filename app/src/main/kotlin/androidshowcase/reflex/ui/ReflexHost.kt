@@ -14,9 +14,11 @@ import androidshowcase.reflex.feature.pokedex.PokemonDetailViewModel
 import androidshowcase.reflex.feature.pokedex.ui.FavoritesScreen
 import androidshowcase.reflex.feature.pokedex.ui.PokedexScreen
 import androidshowcase.reflex.feature.pokedex.ui.PokemonDetailScreen
+import androidshowcase.reflex.navigation.Overlay
 import androidshowcase.reflex.navigation.Screen
 import androidshowcase.reflex.navigation.StackNavigator
 import androidshowcase.reflex.navigation.TabNavigator
+import androidshowcase.reflex.shell.OfflineViewModel
 import androidshowcase.reflex.shell.SplashViewModel
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
@@ -47,11 +49,11 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 
 /**
- * Renders the root navigator. The back stack is Core state: Navigation 3 only draws it (transitions,
- * predictive back) and reports back presses as an action. Each screen binds to its own model.
+ * Renders the root navigator and the [overlays] over it. The back stack is Core state: Navigation 3 only draws it
+ * (transitions, predictive back) and reports back presses as an action. Each screen binds to its own model.
  */
 @Composable
-fun ReflexHost(navigator: StackNavigator) {
+fun ReflexHost(navigator: StackNavigator, overlays: List<Overlay>) {
   val screens by navigator.screens.collectAsStateWithLifecycle()
   if (screens.isEmpty()) return
   val goBack = { navigator.send(StackNavigator.Action.GoBack) }
@@ -68,6 +70,12 @@ fun ReflexHost(navigator: StackNavigator) {
         }
       },
     )
+  }
+  overlays.forEach { overlay ->
+    when (overlay) {
+      is OfflineViewModel -> OfflinePopup(overlay)
+      else -> error("No view registered for overlay ${overlay::class.simpleName}")
+    }
   }
 }
 

@@ -4,6 +4,7 @@ import androidshowcase.reflex.data.local.ReflexDatabase
 import androidshowcase.reflex.data.local.StorageProblem
 import androidshowcase.reflex.data.remote.defaultHttpEngine
 import androidshowcase.reflex.domain.platform.Analytics
+import androidshowcase.reflex.domain.platform.Connectivity
 import androidshowcase.reflex.domain.platform.LanguageApplier
 import androidx.room3.RoomDatabase
 import io.ktor.client.engine.HttpClientEngine
@@ -26,6 +27,7 @@ class Platform(
   val onStorageProblem: (StorageProblem) -> Unit,
   val languageApplier: LanguageApplier,
   val analytics: Analytics,
+  val connectivity: Connectivity,
   val httpEngine: () -> HttpClientEngine = ::defaultHttpEngine,
   val httpLogger: ((String) -> Unit)? = null,
   /** Time and chance are services too: the CLI and behavior tests pass a clock they move and a seeded random. */
