@@ -50,6 +50,15 @@ class WiringTest {
   }
 
   @Test
+  fun `the host adds the views of every -ui module`() {
+    val host = File(root, "app/src/main/kotlin").walkTopDown().first { it.name == "ReflexHost.kt" }.readText()
+    val registries = viewSources.flatMap { VIEWS.findAll(it).map { match -> match.groupValues[1] } }
+    assertTrue(registries.isNotEmpty()) { "No fun xxxViews(): ScreenViews found under $root: did the layout change?" }
+    val missing = registries.filter { "$it()" !in host }.map { "$it(): not added to views in ReflexHost.kt" }
+    assertEquals(emptyList<String>(), missing)
+  }
+
+  @Test
   fun `every string has a Vietnamese twin`() {
     val problems = root.walkTopDown()
       .onEnter { it.name != "build" && !it.name.startsWith(".") }
@@ -73,6 +82,7 @@ class WiringTest {
 
   private companion object {
     val VIEW_MODEL = Regex("""@Introspected(?:\([^)]*\))?\s+class (\w+)\(""")
+    val VIEWS = Regex("""fun (\w+)\(\): ScreenViews""")
     val STRING = Regex("""<(?:string|plurals|string-array) [^>]*name="([^"]+)"[^>]*>""")
   }
 }
