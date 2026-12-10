@@ -3,6 +3,7 @@ package androidshowcase.reflex.introspection
 import androidshowcase.reflex.viewmodel.Next
 import androidshowcase.reflex.viewmodel.ReflexViewModel
 import androidshowcase.reflex.viewmodel.next
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
@@ -121,4 +122,25 @@ class IntrospectionSessionTest {
     idle = true
     assertTrue(call("""{"cmd":"wait"}""")["ok"]!!.jsonPrimitive.boolean)
   }
+
+  @Test
+  fun `an action runs on the UI thread, whatever thread the driver calls from`() {
+    val ui = Executors.newSingleThreadExecutor { Thread(it, "ui") }
+    try {
+      var threadOfAction: String? = null
+      val node = object : IntrospectionNode {
+        override val name = "Leaf"
+        override val state: JsonElement = JsonObject(emptyMap())
+        override val actions = listOf(action("tap", "Tap") { threadOfAction = Thread.currentThread().name })
+      }
+      val session = IntrospectionSession(onUi = { block -> ui.submit(block).get() }) { node }
+
+      assertTrue(Json.parseToJsonElement(session.handle("""{"cmd":"do","action":"tap"}""")).jsonObject.flag("ok"))
+      assertEquals("ui", threadOfAction)
+    } finally {
+      ui.shutdown()
+    }
+  }
+
+  private fun JsonObject.flag(key: String) = this[key]!!.jsonPrimitive.boolean
 }

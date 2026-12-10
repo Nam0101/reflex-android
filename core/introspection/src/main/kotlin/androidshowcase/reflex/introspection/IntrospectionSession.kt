@@ -31,8 +31,15 @@ import kotlinx.serialization.json.putJsonArray
  * nearest container first. An unavailable action is refused with the list of available ones.
  *
  * [isIdle] says whether the app has effects in flight; without it `wait` never has to wait for them.
+ * [onUi] runs an action on the thread the views send theirs from, and returns its result: a driver calls [handle]
+ * from its own thread (a socket, a test), and an action run there would run `update` and start its effects off the
+ * UI thread, racing with the navigation and the views.
  */
-class IntrospectionSession(private val isIdle: () -> Boolean = { true }, private val root: () -> IntrospectionNode) {
+class IntrospectionSession(
+  private val isIdle: () -> Boolean = { true },
+  private val onUi: (() -> Boolean) -> Boolean = { it() },
+  private val root: () -> IntrospectionNode,
+) {
   fun ls(): JsonObject {
     val (focused, available) = focus()
     return buildJsonObject {
@@ -56,7 +63,7 @@ class IntrospectionSession(private val isIdle: () -> Boolean = { true }, private
     val action = available.firstOrNull { it.name == actionName }
       ?: return failure("Action '$actionName' is not available here", available)
     return try {
-      val handled = action(input)
+      val handled = onUi { action(input) }
       buildJsonObject {
         put("ok", true)
         if (!handled) put("ignored", true)
