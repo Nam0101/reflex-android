@@ -9,6 +9,9 @@ object ProjectConfig {
   const val MIN_SDK = 26
   const val TARGET_SDK = 37
   const val COMPILE_SDK = 37
+
+  /** Compose 1.13 (BOM 2026.11 and later) needs android-37.1 or later: its AAR metadata refuses 37.0. */
+  const val COMPILE_SDK_MINOR = 2
   const val TEST_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
 }
 
