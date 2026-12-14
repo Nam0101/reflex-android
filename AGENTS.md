@@ -99,6 +99,47 @@ lives in Core; the view becomes a device the ViewModel commands and listens to.
 Check: the screen's behavior test drives it through the fake port and the event `Action`s, with no device; its
 previews render the placeholder.
 
+## Porting a screen from Fragments/XML
+
+Lessons from migrating a 13-screen production app. A ported screen follows "Adding a screen"; these steps make
+sure nothing the legacy screen did is lost on the way. Each step is done when its check holds.
+
+1. **Baseline** before touching the screen: a screenshot of the legacy build per state worth a preview (loaded,
+   empty, error, each dialog), on the baseline phone (1080x2400 px, 420 dpi), kept as `baseline/<screen>-<state>.png`
+   outside the repo. Check: one PNG per preview the new view will have.
+2. **Route** carries every legacy argument: the `<argument>`s of the navigation graph, Safe Args `XxxFragmentArgs`,
+   `requireArguments()` keys, and what the Fragment read from an Activity-scoped ViewModel at start (after process
+   death only the route comes back). Check: grep the Fragment for `navArgs`, `arguments` and `requireArguments`;
+   each value is a route field.
+3. **Navigation port**: one method per legacy edge, named for where the user goes (`openDetail(id)`, `back()`):
+   `navigate(...)`, `navigateUp()`, `popBackStack(...)`, `startActivity(...)`, `finish()`, `setFragmentResult(...)`
+   (a result becomes an argument of the method that goes back, or a store the caller reads). The shell implements
+   it in `App<X>Navigation`. Check: grep the Fragment, its adapters and its dialogs for those calls; each one has a
+   method, called from an effect.
+4. **Every button and gesture is an `Action`** named as a verb: `setOnClickListener`, `setOnLongClickListener`,
+   `setOnCheckedChangeListener`, `addTextChangedListener`, `setOnTouchListener`, menu items, the
+   `OnBackPressedCallback`. Logic in the Fragment, its adapters, dialogs and custom views moves into `update` and
+   effects. Check: grep the legacy screen for listeners; each has an `Action`, and the behavior test sends it.
+5. **Dialogs become Compose dialogs** in the feature's `-ui` module: `DialogFragment`, `AlertDialog.Builder` and
+   `BottomSheetDialogFragment` become `AlertDialog`, `Dialog` or `ModalBottomSheet`, shown while `State` says so
+   (`dialog: XxxDialog?`), their buttons `Action`s of the screen. Check: with the dialog open, `reflex headless` then
+   `ls` shows it in the state and its buttons as actions.
+6. **Layout, one XML view at a time**: the same hierarchy, spacing, sizes, colors, fonts and drawables (vector
+   drawables load as they are with `painterResource`). `@dimen/text_size_N` becomes `N.sp`; any other dimension
+   becomes the value its `dimens.xml` gives, not what its name suggests. `RecyclerView` becomes `LazyColumn` /
+   `LazyVerticalGrid` with keys, `ViewPager2` `HorizontalPager`, a 2D `Canvas` view `Canvas` / `drawWithCache`; a
+   GL, camera, map or ad view stays a `View` (see Device-only views). String resources keep their names, so the
+   translations come along. Check: every view of the layout XML has its composable.
+7. **Insets**: `enableEdgeToEdge()` draws every screen under the system bars, and each inset has one owner. A screen
+   pads its own top, left and right (its `Scaffold`, or `windowInsetsPadding(WindowInsets.systemBars)`); whatever
+   draws a bar along an edge pads that edge and consumes it (`HomeTabs` with `consumeWindowInsets`), so the screen
+   inside does not pad it again. Legacy `fitsSystemWindows` and status-bar spacers go. Check: on a device, nothing
+   hides under a system bar and no gap doubles above a bottom bar, in portrait and landscape.
+8. **Visual parity**: render the previews at the baseline phone's size and compare each with its baseline PNG side
+   by side. Check: every difference is fixed or written down (a font that renders wider, a system dialog that
+   became a Compose one).
+9. **Behavior test** as in "Adding a screen", step 6: the legacy screen's journeys, through its `Action`s.
+
 ## Gotchas
 
 - An unmatched HTTP request in a headless run is a test failure (`fixtures.violations`), not a skipped call.
