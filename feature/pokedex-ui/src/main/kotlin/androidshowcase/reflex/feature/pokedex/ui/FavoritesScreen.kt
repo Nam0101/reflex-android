@@ -5,6 +5,7 @@ import androidshowcase.reflex.designsystem.LargeHeader
 import androidshowcase.reflex.designsystem.LoadingState
 import androidshowcase.reflex.designsystem.PokeballMark
 import androidshowcase.reflex.designsystem.ReflexTheme
+import androidshowcase.reflex.designsystem.ScreenPreview
 import androidshowcase.reflex.designsystem.sharedBackground
 import androidshowcase.reflex.domain.model.PokemonSummary
 import androidshowcase.reflex.feature.pokedex.FavoritesViewModel
@@ -42,7 +43,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -145,7 +145,7 @@ private fun EmptyFavorites() {
   }
 }
 
-@Preview
+@ScreenPreview
 @Composable
 private fun FavoritesPreview() = ReflexTheme {
   FavoritesContent(State(items = listOf(PokemonSummary(25, "pikachu", "", "")), isLoading = false), onAction = {})

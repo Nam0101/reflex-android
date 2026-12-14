@@ -4,6 +4,7 @@ import androidshowcase.reflex.designsystem.ErrorState
 import androidshowcase.reflex.designsystem.LargeHeader
 import androidshowcase.reflex.designsystem.PokeballMark
 import androidshowcase.reflex.designsystem.ReflexTheme
+import androidshowcase.reflex.designsystem.ScreenPreview
 import androidshowcase.reflex.designsystem.errorMessage
 import androidshowcase.reflex.designsystem.sharedBackground
 import androidshowcase.reflex.domain.error.AppError
@@ -53,7 +54,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -191,7 +191,7 @@ private fun Footer(error: AppError?, onRetry: () -> Unit) {
   }
 }
 
-@Preview
+@ScreenPreview
 @Composable
 private fun PokedexPreview() = ReflexTheme {
   val items = listOf(PokemonSummary(1, "bulbasaur", "", ""), PokemonSummary(4, "charmander", "", ""))

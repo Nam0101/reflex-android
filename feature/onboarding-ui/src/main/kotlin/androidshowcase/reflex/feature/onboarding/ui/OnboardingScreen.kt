@@ -2,6 +2,7 @@ package androidshowcase.reflex.feature.onboarding.ui
 
 import androidshowcase.reflex.designsystem.PokeballMark
 import androidshowcase.reflex.designsystem.ReflexTheme
+import androidshowcase.reflex.designsystem.ScreenPreview
 import androidshowcase.reflex.designsystem.errorMessage
 import androidshowcase.reflex.feature.onboarding.OnboardingViewModel
 import androidshowcase.reflex.feature.onboarding.OnboardingViewModel.Action
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -162,7 +162,7 @@ private fun PageIndicator(count: Int, current: Int, modifier: Modifier) {
   }
 }
 
-@Preview
+@ScreenPreview
 @Composable
 private fun OnboardingPreview() = ReflexTheme {
   OnboardingContent(State(page = 1), onAction = {})

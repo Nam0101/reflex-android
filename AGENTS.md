@@ -135,9 +135,10 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
    draws a bar along an edge pads that edge and consumes it (`HomeTabs` with `consumeWindowInsets`), so the screen
    inside does not pad it again. Legacy `fitsSystemWindows` and status-bar spacers go. Check: on a device, nothing
    hides under a system bar and no gap doubles above a bottom bar, in portrait and landscape.
-8. **Visual parity**: render the previews at the baseline phone's size and compare each with its baseline PNG side
-   by side. Check: every difference is fixed or written down (a font that renders wider, a system dialog that
-   became a Compose one).
+8. **Visual parity**: annotate the screen's previews `@ScreenPreview` (the baseline phone), render them with
+   `recordRoborazziDebug` (see Commands) and compare each with its baseline PNG side by side. Check: every
+   difference is fixed or written down (a font that renders wider, a system dialog that became a Compose one), and
+   the references are committed.
 9. **Behavior test** as in "Adding a screen", step 6: the legacy screen's journeys, through its `Action`s.
 
 ## Gotchas
@@ -204,3 +205,18 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
 - On a device (debug or qa build): `reflex ls|do|wait|screenshot|reset --package <applicationId>`. The CLI runs
   `adb forward` to `<applicationId>.introspection` itself; pass the id of the variant you installed
   (`androidshowcase.reflex.qa` for qa).
+- Screenshot tests: every `@Preview` of a Compose library module (`core:designsystem` and each `-ui` module),
+  private ones too, is a Robolectric test that Roborazzi generates (`reflex.compose` convention: SDK 36, the
+  baseline phone's qualifiers `w411dp-h914dp-420dpi`). A whole screen's preview uses `@ScreenPreview` (1080x2400 px
+  at 420 dpi, rendered 1078x2399 in whole dp). Previews in `:app` are not covered.
+  - `./gradlew recordRoborazziDebug` (or `:feature:<x>-ui:recordRoborazziDebug`) writes the references to
+    `<module>/src/test/screenshots/<package>.<File>Kt.<Preview>.<params>.png`; commit them with the UI change that
+    made them. A preview renamed or deleted leaves its old PNG behind: delete it.
+  - `./gradlew verifyRoborazziDebug` fails on any pixel difference, and on a preview without a reference: a new
+    preview, or a new Compose library module, records before it verifies. Each difference leaves
+    `build/outputs/roborazzi/<name>_compare.png` (reference | diff | new); the report is in
+    `build/reports/roborazzi/`. CI runs it and uploads both as the `screenshot-diffs` artifact when it fails.
+  - `LocalInspectionMode.current` is false under Roborazzi, though Android Studio sets it: a preview cannot skip a
+    device-only view by checking it. Make that view a slot of `XxxContent` (see Device-only views).
+  - `android preview render` (Android CLI) renders previews to PNG for a quick look while working; it compares
+    nothing, so it does not replace `verifyRoborazziDebug`.
