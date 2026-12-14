@@ -35,8 +35,7 @@ class AnalyticsBehaviorTest : BehaviorTest() {
     app.act("selectTab", """{"tab":"Favorites"}""", expect = "Favorites", state = """{"isLoading":false}""")
     val saved = checkNotNull(session.onMain { saveNavigation() })
 
-    session.relaunch()
-    session.onMain { restoreNavigation(saved) }
+    session.relaunch(saved)
     app.precondition("Favorites", """{"isLoading":false}""")
 
     assertEquals(
