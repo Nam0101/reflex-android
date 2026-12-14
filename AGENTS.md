@@ -70,6 +70,35 @@ Each step is done when its check holds.
    --record` saves one from the real server). Check: `./gradlew :cli:test` green, and the test goes red when you
    break the behavior it covers.
 
+## Device-only views (GL surface, camera, map, video, ads)
+
+Some screens draw an Android `View` that Core cannot hold and a preview cannot draw. The screen's behavior still
+lives in Core; the view becomes a device the ViewModel commands and listens to.
+
+- **A command port in the feature's Core module** says what the ViewModel asks of the view, named after what it
+  does (`CameraPreview.capture()`, `VideoPlayer.seekTo(ms)`), and is called from effects like any service: on
+  Android they run on the main thread, where the view may be touched. The feature's `-ui` module implements it over
+  the live view, which attaches itself when created and detaches when disposed (detach only the view still
+  attached: the next screen's may already be). The CLI and behavior tests bind a fake that records the commands and
+  answers at once.
+- **State that changes every frame stays in the view**: rotation angles, playback position, camera frames, the
+  map's camera. Written into `State`, it would recompose the screen and log a state change every frame. Only
+  discrete events come back, as `Action`s (`MoveFinished`, `CodeScanned(code)`, `VideoEnded`, `AdClosed`), so the
+  CLI and behavior tests play them as the device would.
+- **The view is a slot of `XxxContent`**: `XxxContent(state, onAction, surface: @Composable (Modifier) -> Unit)`.
+  The binding passes the `AndroidView`; every `@Preview` passes a placeholder `Box`, so previews never build the
+  device view. Do not branch on `LocalInspectionMode` instead: a Robolectric screenshot test leaves it false.
+- **The binding gets the implementation from Koin**, as the class the `-ui` module bound (`single {
+  AndroidCameraPreview() }` with `single<CameraPreview> { get<AndroidCameraPreview>() }`), never by casting the port
+  the ViewModel holds (`viewModel.camera as? AndroidCameraPreview`). The cast compiles against any fake, turns into
+  null without a word when the binding changes, and makes the ViewModel expose a dependency only for its view. The
+  template has no such view yet: the first one adds a list of Koin modules to `Platform` (Android loads the `-ui`
+  module's, the CLI its fakes), and the host hands the implementation to the feature's views with
+  `ReflexApp.service<AndroidCameraPreview>()` (`xxxViews(camera)`).
+
+Check: the screen's behavior test drives it through the fake port and the event `Action`s, with no device; its
+previews render the placeholder.
+
 ## Gotchas
 
 - An unmatched HTTP request in a headless run is a test failure (`fixtures.violations`), not a skipped call.
