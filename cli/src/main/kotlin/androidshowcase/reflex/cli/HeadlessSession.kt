@@ -64,11 +64,15 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
    */
   fun <T> onMain(block: ReflexApp.() -> T): T = runBlocking(uiDispatcher) { app.block() }
 
-  /** Kills and restarts the app on the same disk, like a process restart. */
-  fun relaunch() {
+  /**
+   * Kills and restarts the app on the same disk, like a process restart. [saved], what the killed app's
+   * `saveNavigation()` returned, is restored on the main thread in the same turn that creates the app: the launch the
+   * new app starts cannot report back first. Restored in a later call ([onMain]), it races with that launch.
+   */
+  fun relaunch(saved: String? = null) {
     shutdown()
     scope = newScope()
-    app = newApp()
+    app = runBlocking(uiDispatcher) { newApp().also { app -> saved?.let(app::restoreNavigation) } }
     introspection = app.introspectionSession()
   }
 
