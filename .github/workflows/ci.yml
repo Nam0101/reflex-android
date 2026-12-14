@@ -23,15 +23,30 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Format, test, verify screenshots, build debug and release
-        run: ./gradlew spotlessCheck test verifyRoborazziDebug assembleDebug assembleRelease
+      - name: Format, test, build debug and release
+        run: ./gradlew spotlessCheck test assembleDebug assembleRelease
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: "**/build/reports/tests/"
-      # Each changed preview leaves <name>_compare.png (reference | diff | new) and the HTML report.
+
+  # The references are recorded on Apple silicon. Robolectric's renderer on Linux draws gradients and anti-aliasing a
+  # few colour levels apart, so the screenshots are verified on a macOS runner.
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Verify screenshots
+        run: ./gradlew verifyRoborazziDebug
+      # Each changed preview leaves <name>_compare.png (reference | diff | new), <name>_actual.png and the HTML report.
       - name: Upload screenshot diffs
         if: failure()
         uses: actions/upload-artifact@v7

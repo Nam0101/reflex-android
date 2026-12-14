@@ -215,7 +215,12 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
   - `./gradlew verifyRoborazziDebug` fails on any pixel difference, and on a preview without a reference: a new
     preview, or a new Compose library module, records before it verifies. Each difference leaves
     `build/outputs/roborazzi/<name>_compare.png` (reference | diff | new); the report is in
-    `build/reports/roborazzi/`. CI runs it and uploads both as the `screenshot-diffs` artifact when it fails.
+    `build/reports/roborazzi/`. CI runs it in the `screenshots` job and uploads both, with each `<name>_actual.png`,
+    as the `screenshot-diffs` artifact when it fails.
+  - References are recorded on a Mac with Apple silicon, and CI verifies them on a macOS runner: Robolectric on
+    Linux draws gradients and anti-aliasing up to 4 colour levels apart, on up to a tenth of a screen's pixels, which
+    fails the comparison. On Linux or Windows, record nothing locally: push the change, and commit the
+    `<name>_actual.png` files of the failed `screenshots` job (renamed without `_actual`) as the references.
   - `LocalInspectionMode.current` is false under Roborazzi, though Android Studio sets it: a preview cannot skip a
     device-only view by checking it. Make that view a slot of `XxxContent` (see Device-only views).
   - `android preview render` (Android CLI) renders previews to PNG for a quick look while working; it compares
