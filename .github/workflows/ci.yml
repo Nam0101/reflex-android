@@ -23,11 +23,21 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Format, test, build debug and release
-        run: ./gradlew spotlessCheck test assembleDebug assembleRelease
+      - name: Format, test, verify screenshots, build debug and release
+        run: ./gradlew spotlessCheck test verifyRoborazziDebug assembleDebug assembleRelease
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: "**/build/reports/tests/"
+      # Each changed preview leaves <name>_compare.png (reference | diff | new) and the HTML report.
+      - name: Upload screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-diffs
+          path: |
+            **/build/outputs/roborazzi/
+            **/build/reports/roborazzi/
+          if-no-files-found: ignore

@@ -2,6 +2,7 @@ package androidshowcase.reflex.feature.onboarding.ui
 
 import androidshowcase.reflex.designsystem.PokeballMark
 import androidshowcase.reflex.designsystem.ReflexTheme
+import androidshowcase.reflex.designsystem.ScreenPreview
 import androidshowcase.reflex.designsystem.errorMessage
 import androidshowcase.reflex.domain.model.AppLanguage
 import androidshowcase.reflex.feature.onboarding.LanguageViewModel
@@ -41,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -140,7 +140,7 @@ private fun AppLanguage.flag(): String = when (this) {
   AppLanguage.Vietnamese -> "🇻🇳"
 }
 
-@Preview
+@ScreenPreview
 @Composable
 private fun LanguagePreview() = ReflexTheme {
   LanguageContent(State(selected = AppLanguage.Vietnamese), onAction = {})

@@ -4,6 +4,7 @@ import androidshowcase.reflex.designsystem.ErrorState
 import androidshowcase.reflex.designsystem.LoadingState
 import androidshowcase.reflex.designsystem.PokeballMark
 import androidshowcase.reflex.designsystem.ReflexTheme
+import androidshowcase.reflex.designsystem.ScreenPreview
 import androidshowcase.reflex.designsystem.errorMessage
 import androidshowcase.reflex.designsystem.sharedBackground
 import androidshowcase.reflex.designsystem.sharedElement
@@ -69,7 +70,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -317,7 +317,7 @@ private fun statLabel(name: String): String = when (name) {
   else -> name.displayName()
 }
 
-@Preview
+@ScreenPreview
 @Composable
 private fun DetailPreview() = ReflexTheme {
   val stats = listOf(PokemonStat("hp", 35), PokemonStat("attack", 55), PokemonStat("speed", 90))
