@@ -114,6 +114,15 @@ Each step is done when its check holds.
 - Koin modules are functions (`fun pokedexModule() = module { }`), not `val`s: a module object holds its singles'
   instances, so two live `ReflexApp`s loading the same `val` (an unclosed headless session and the next one) would
   share one HTTP client and database. `allowOverride(false)` makes a route registered twice fail at startup.
+- A stream that has nothing to say yet emits a first message at once: `flow { emit(Message.Waiting); … }`, or
+  `.onStart { emit(…) }` on a callback flow. A screen that waits for a timer's first tick, a scan result or a
+  purchase is otherwise never idle, and every behavior-test step on it times out.
+- A ViewModel test builds its scope with `uiScope()` (test fixtures of `core:viewmodel`; a feature module adds
+  `testImplementation(testFixtures(projects.core.viewmodel))`). It runs effects on `runTest`'s `backgroundScope`, so
+  a ticker or a stream that never ends cannot hang the test; run them with `runCurrent()` and
+  `advanceTimeBy(…)`, since `advanceUntilIdle()` skips background work. Over a foreground scope, `advanceUntilIdle()`
+  runs a ticker forever. Every JVM test fails after 30 s (the JUnit default timeout set in `configureJUnit`), in a
+  separate thread so that even such a spin fails; a test that needs longer says so with `@Timeout`.
 
 ## Commands
 

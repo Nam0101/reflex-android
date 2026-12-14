@@ -36,5 +36,10 @@ internal fun Project.configureJUnit() {
   tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    // A hung test fails, named, instead of holding the build until CI kills it: `advanceUntilIdle()` over a stream
+    // that never ends spins forever. In a separate thread, because that spin ignores the interrupt the default
+    // same-thread mode sends. A test that needs longer says so with @Timeout.
+    systemProperty("junit.jupiter.execution.timeout.default", "30 s")
+    systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
   }
 }
