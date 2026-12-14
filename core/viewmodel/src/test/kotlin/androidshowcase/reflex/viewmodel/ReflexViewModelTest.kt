@@ -2,20 +2,25 @@
 
 package androidshowcase.reflex.viewmodel
 
+import androidshowcase.reflex.navigation.uiScope
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReflexViewModelTest {
-  private class CounterViewModel(scope: CoroutineScope, private val ticks: MutableSharedFlow<Int>) :
+  private class CounterViewModel(scope: CoroutineScope, private val ticks: Flow<Int>) :
     ReflexViewModel<CounterViewModel.State, CounterViewModel.Action, CounterViewModel.Message>(State(), scope) {
     data class State(val count: Int = 0, val loaded: Int? = null, val starts: Int = 0)
 
@@ -63,40 +68,40 @@ class ReflexViewModelTest {
 
   @Test
   fun `actions go through update and effect results come back as messages`() = runTest {
-    val vm = CounterViewModel(vmScope(), MutableSharedFlow())
+    val vm = CounterViewModel(uiScope(), MutableSharedFlow())
     vm.send(CounterViewModel.Action.Increment)
     vm.send(CounterViewModel.Action.Load)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(CounterViewModel.State(count = 1, loaded = 42), vm.state.value)
   }
 
   @Test
   fun `start runs its effects once and streams stop when cancelled or closed`() = runTest {
     val ticks = MutableSharedFlow<Int>()
-    val vm = CounterViewModel(vmScope(), ticks)
+    val vm = CounterViewModel(uiScope(), ticks)
     vm.start()
     vm.start()
-    advanceUntilIdle()
+    runCurrent()
     ticks.emit(10)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(1, vm.state.value.starts)
     assertEquals(10, vm.state.value.count)
 
     vm.send(CounterViewModel.Action.StopTicks)
-    advanceUntilIdle()
+    runCurrent()
     ticks.emit(5)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(10, vm.state.value.count)
 
     vm.close()
     vm.send(CounterViewModel.Action.Load)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(null, vm.state.value.loaded)
   }
 
   @Test
   fun `a tab selected sends the screen's onTabSelected message through update`() = runTest {
-    val vm = CounterViewModel(vmScope(), MutableSharedFlow())
+    val vm = CounterViewModel(uiScope(), MutableSharedFlow())
     vm.tabSelected()
     vm.tabSelected()
     assertEquals(2, vm.state.value.count)
@@ -106,26 +111,43 @@ class ReflexViewModelTest {
   fun `send tells whether update did anything, and the scope's activity is busy until effects end`() = runTest {
     val activity = EffectActivity()
     val ticks = MutableSharedFlow<Int>()
-    val vm = CounterViewModel(CoroutineScope(StandardTestDispatcher(testScheduler) + activity), ticks)
+    val vm = CounterViewModel(uiScope(activity), ticks)
     assertEquals(false, vm.send(CounterViewModel.Action.Ignore))
     assertEquals(true, vm.send(CounterViewModel.Action.Increment))
     assertEquals(true, activity.isIdle)
 
     assertEquals(true, vm.send(CounterViewModel.Action.Load)) // same state, but a task runs
     assertEquals(false, activity.isIdle)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(true, activity.isIdle)
 
     vm.start() // one task, and a stream that is busy until its first value
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(false, activity.isIdle)
     assertEquals(null, activity.idleFor)
     assertTrue(activity.busy.single().startsWith("CounterViewModel stream")) { "${activity.busy}" }
     ticks.emit(1)
-    advanceUntilIdle()
+    runCurrent()
     assertEquals(true, activity.isIdle)
   }
-}
 
-/** Foreground work on the test scheduler (advanceUntilIdle skips backgroundScope), not a child of the test job. */
-private fun TestScope.vmScope() = CoroutineScope(StandardTestDispatcher(testScheduler))
+  @Test
+  fun `a stream that never ends neither hangs advanceUntilIdle nor outlives the test`() = runTest {
+    val vm = CounterViewModel(
+      uiScope(),
+      flow {
+        while (true) {
+          emit(1)
+          delay(1.seconds)
+        }
+      },
+    )
+    vm.start()
+    advanceUntilIdle() // returns at once: on a foreground scope it would run the ticker forever
+    runCurrent()
+    assertEquals(1, vm.state.value.count)
+    advanceTimeBy(3.seconds)
+    runCurrent()
+    assertEquals(4, vm.state.value.count)
+  }
+}
