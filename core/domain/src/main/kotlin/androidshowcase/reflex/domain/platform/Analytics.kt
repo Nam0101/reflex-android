@@ -7,4 +7,9 @@ package androidshowcase.reflex.domain.platform
  */
 fun interface Analytics {
   fun log(event: String, params: Map<String, String>)
+
+  companion object {
+    /** Logged by the shell for each screen that comes on top. A backend may treat it apart from the other events. */
+    const val SCREEN_VIEW = "screen_view"
+  }
 }

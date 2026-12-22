@@ -2,6 +2,7 @@ package androidshowcase.reflex.shell
 
 import androidshowcase.reflex.app.AppService
 import androidshowcase.reflex.domain.platform.Analytics
+import androidshowcase.reflex.domain.platform.Analytics.Companion.SCREEN_VIEW
 import androidshowcase.reflex.navigation.Route
 import androidshowcase.reflex.navigation.RouteType
 import androidshowcase.reflex.navigation.Screen
@@ -49,7 +50,6 @@ internal class ScreenViewLog(
   }
 
   companion object {
-    const val SCREEN_VIEW = "screen_view"
     const val SCREEN_NAME = "screen_name"
     const val PREVIOUS_SCREEN = "previous_screen"
   }
