@@ -7,3 +7,6 @@ plugins {
 dependencies {
   implementation(libs.ksp.api)
 }
+
+// It runs in the Kotlin compiler, never on Android: any JDK API is fine.
+tasks.animalsnifferMain { enabled = false }

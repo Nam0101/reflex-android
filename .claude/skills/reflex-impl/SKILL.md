@@ -70,9 +70,9 @@ Run from the repo root, cheapest first; fix the first failure before going on.
 4. `./gradlew :app:assembleDebug`: compiles the `-ui` modules and the host.
 5. Red check: break the behavior the new journey covers (return `state.next()` in its branch), run `:cli:test`, see
    it fail at the expected step, revert.
-6. Before calling it done, CI's command: `./gradlew spotlessCheck test assembleDebug assembleRelease` (release
-   compiles the `DebugTools` no-op twin). A Koin binding a ViewModel needs and the graph lacks fails the build with
-   `KOIN-D001`.
+6. Before calling it done, CI's command:
+   `./gradlew spotlessCheck animalsnifferMain test assembleDebug assembleRelease` (release compiles the `DebugTools`
+   no-op twin). A Koin binding a ViewModel needs and the graph lacks fails the build with `KOIN-D001`.
 
 For a manual look: `./gradlew :cli:installDist`, then `cli/build/install/reflex/bin/reflex headless` and type `ls` /
 `do <action> {json}` / `wait <screen> {json}` / `advance 1d` / `relaunch`. Each command answers once the app is idle,
