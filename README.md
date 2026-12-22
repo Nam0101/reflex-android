@@ -190,7 +190,8 @@ git clone https://github.com/<you>/<your-app>.git && cd <your-app>
 # 2. Make it yours: moves sources, rewrites packages, namespaces and applicationId
 scripts/rename-package.sh com.yourcompany.app
 
-# 3. Build and test
+# 3. Sort the imports again (the new package changes their order), then build and test
+./gradlew spotlessApply
 ./gradlew test assembleDebug
 ```
 
