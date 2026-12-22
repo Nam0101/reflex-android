@@ -54,7 +54,8 @@ class WiringTest {
     val host = File(root, "app/src/main/kotlin").walkTopDown().first { it.name == "ReflexHost.kt" }.readText()
     val registries = viewSources.flatMap { VIEWS.findAll(it).map { match -> match.groupValues[1] } }
     assertTrue(registries.isNotEmpty()) { "No fun xxxViews(): ScreenViews found under $root: did the layout change?" }
-    val missing = registries.filter { "$it()" !in host }.map { "$it(): not added to views in ReflexHost.kt" }
+    val missing = registries.filterNot { Regex("""\b$it\(""").containsMatchIn(host) }
+      .map { "$it(): not added to views in ReflexHost.kt" }
     assertEquals(emptyList<String>(), missing)
   }
 
@@ -82,7 +83,9 @@ class WiringTest {
 
   private companion object {
     val VIEW_MODEL = Regex("""@Introspected(?:\([^)]*\))?\s+class (\w+)\(""")
-    val VIEWS = Regex("""fun (\w+)\(\): ScreenViews""")
+
+    /** With or without parameters (`cameraViews(camera)`), whose types may have parentheses (`() -> Unit`). */
+    val VIEWS = Regex("""fun (\w+)\([^()]*(?:\([^()]*\)[^()]*)*\): ScreenViews""")
     val STRING = Regex("""<(?:string|plurals|string-array) [^>]*name="([^"]+)"[^>]*>""")
   }
 }
