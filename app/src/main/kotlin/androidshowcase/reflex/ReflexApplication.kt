@@ -8,6 +8,7 @@ import androidshowcase.reflex.data.remote.createOkHttpClient
 import androidshowcase.reflex.data.remote.okHttpEngine
 import androidshowcase.reflex.domain.platform.LanguageApplier
 import androidshowcase.reflex.platform.AndroidConnectivity
+import androidshowcase.reflex.platform.ForegroundScreenViews
 import androidshowcase.reflex.shell.Platform
 import androidshowcase.reflex.shell.ReflexApp
 import androidx.appcompat.app.AppCompatDelegate
@@ -48,14 +49,14 @@ class ReflexApplication :
 val Context.reflexApp: ReflexApp get() = (applicationContext as ReflexApplication).reflex
 
 /** The Android implementations of what Core asks for. Everything heavy is created lazily, off the main thread. */
-private fun androidPlatform(context: Context, okHttp: Lazy<OkHttpClient>) = Platform(
+private fun androidPlatform(context: Application, okHttp: Lazy<OkHttpClient>) = Platform(
   uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
   databaseBuilder = { Room.databaseBuilder<ReflexDatabase>(context, ReflexDatabase.FILE_NAME) },
   storageDir = context.filesDir.absolutePath,
   onStorageProblem = { Log.e("Storage", "Unreadable store file, starting from defaults: $it", it.cause) },
   languageApplier = AppCompatLanguageApplier,
   // Logcat until an analytics backend (Firebase, Amplitude) is wired in here.
-  analytics = { event, params -> Log.i("Analytics", "$event $params") },
+  analytics = ForegroundScreenViews(context) { event, params -> Log.i("Analytics", "$event $params") },
   connectivity = AndroidConnectivity(context),
   httpEngine = { okHttpEngine(okHttp.value) },
   httpLogger = if (BuildConfig.DEBUG) { message -> Log.d("Http", message) } else null,

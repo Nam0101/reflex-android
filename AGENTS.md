@@ -34,7 +34,9 @@ README.md has the module map and commands.
   focuses a modal one as a user meets it (`OfflineViewModel`). Work that lasts as long as the app (a log, a sync)
   is an `AppService`, bound with `single { } bind AppService::class` and cancelled when the app closes.
 - Analytics go through the `Analytics` port. `screen_view` and `tab_click` are logged by the shell from navigation
-  (`ScreenAnalytics.kt`); a screen logs only what its user does.
+  (`ScreenAnalytics.kt`); a screen logs only what its user does. On Android, wire a backend inside
+  `ForegroundScreenViews`: it holds `screen_view` until an Activity is resumed, since Firebase drops the ones logged
+  in the background, and Splash's is logged in `Application.onCreate`.
 - A host (Android, the CLI) or a behavior test that needs what no screen shows reaches the Koin graph with
   `ReflexApp.service<T>()`, behind the `@HostApi` opt-in. Do not add a `ReflexApp` property for a test.
 
