@@ -74,6 +74,7 @@ request. A new request needs a file and no code:
 | Request | File |
 | --- | --- |
 | `GET https://pokeapi.co/api/v2/pokemon/25` | `pokeapi.co/api/v2/pokemon/25.json` |
+| `GET https://cdn.example.com/content/home.json` (a path that ends in `.json` keeps one) | `cdn.example.com/content/home.json` |
 | `GET …/pokemon?offset=0&limit=20` (query sorted by name) | `pokeapi.co/api/v2/pokemon@limit=20,offset=0.json` |
 | `POST …/favorites` (any method but GET) | `pokeapi.co/api/v2/favorites.post.json` |
 

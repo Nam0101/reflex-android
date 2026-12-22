@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
  *
  * A fixture is a file named after its request, so a new endpoint needs a file and no code:
  * - `GET https://pokeapi.co/api/v2/pokemon/25` → `fixtures/pokeapi.co/api/v2/pokemon/25.json`
+ * - a path that ends in `.json` keeps one: `GET …/content/home.json` → `…/content/home.json`, named `content/home`
  * - a query is appended, sorted by name: `…/pokemon?offset=0&limit=20` → `…/pokemon@limit=20,offset=0.json`
  * - other methods add their name: `POST …/favorites` → `…/favorites.post.json`
  *
@@ -109,7 +110,7 @@ class FixtureHttp(private val recordTo: Path? = null) : AutoCloseable {
       .sorted()
       .joinToString(",") { it.replace(UNSAFE_IN_FILE_NAME, "_") }
     return buildString {
-      append(url.host).append(url.encodedPath.trimEnd('/'))
+      append(url.host).append(url.encodedPath.trimEnd('/').removeSuffix(".json"))
       if (query.isNotEmpty()) append('@').append(query)
       if (request.method != HttpMethod.Get) append('.').append(request.method.value.lowercase())
     }
