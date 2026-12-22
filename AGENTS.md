@@ -201,6 +201,8 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
 
 - `./gradlew test` runs unit and behavior tests (JUnit 6); `./gradlew :cli:test` runs the behavior tests only.
 - `./gradlew spotlessApply` formats (ktlint, 120 columns); `spotlessCheck` runs in verification.
+- `./gradlew animalsnifferMain` checks that Core calls no Java API newer than `MIN_SDK`: Core compiles against the whole
+  JDK, and Android lint does not read it. CI runs it.
 - `./gradlew :cli:installDist`, then `cli/build/install/reflex/bin/reflex headless`, gives an interactive headless
   app: `ls`, `do <action> [json]`, `wait [screen [json]]`, `advance 1d`, `relaunch`. Each command answers once the
   app is idle, so a script can pipe its lines in without sleeping.

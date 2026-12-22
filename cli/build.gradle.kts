@@ -17,6 +17,9 @@ dependencies {
   implementation(libs.ktor.client.mock)
 }
 
+// The CLI runs on a desktop JVM only: any JDK API is fine.
+tasks.animalsnifferMain { enabled = false }
+
 tasks.named<JavaExec>("run") {
   standardInput = System.`in`
 }

@@ -23,8 +23,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Format, test, build debug and release
-        run: ./gradlew spotlessCheck test assembleDebug assembleRelease
+      - name: Format, Android API check, test, build debug and release
+        run: ./gradlew spotlessCheck animalsnifferMain test assembleDebug assembleRelease
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
