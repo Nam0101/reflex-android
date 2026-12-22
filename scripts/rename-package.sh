@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Renames the base package and applicationId for a new project, e.g.
 #   scripts/rename-package.sh com.example.myapp
-# Moves every src/*/kotlin/androidshowcase/reflex tree, the Room schema folder, and rewrites the
-# package in Kotlin, Gradle, XML, ProGuard, properties, Markdown, Compose config and service-loader files.
-# Run it on a clean working tree, then ./gradlew clean test assembleDebug.
+# Moves every src/*/kotlin/<package path> tree, the Room schema folder, and rewrites the package in Kotlin, Gradle,
+# XML, ProGuard, properties, Markdown, Compose config, service-loader and baseline profile files.
+# Run it on a clean working tree, then ./gradlew spotlessApply (imports sort by package) and
+# ./gradlew clean test assembleDebug.
 set -euo pipefail
 
 OLD="androidshowcase.reflex"
@@ -37,16 +38,19 @@ for schema in core/data/schemas/"$OLD".*; do
   [[ -e "$schema" ]] && mv "$schema" "core/data/schemas/$NEW${schema#core/data/schemas/"$OLD"}"
 done
 
-# 3. Text references (package declarations, imports, namespaces, applicationId, socket names, docs).
+# 3. Text references: with dots (package declarations, imports, namespaces, applicationId, socket names, docs) and with
+# slashes (source paths in the docs, class descriptors in the baseline profiles).
 while IFS= read -r -d '' file; do
-  if grep -qF "$OLD" "$file"; then
-    OLD="$OLD" NEW="$NEW" perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$file"
+  if grep -qF -e "$OLD" -e "$OLD_PATH" "$file"; then
+    OLD="$OLD" NEW="$NEW" OLD_PATH="$OLD_PATH" NEW_PATH="$NEW_PATH" \
+      perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g; s/\Q$ENV{OLD_PATH}\E/$ENV{NEW_PATH}/g' "$file"
   fi
 done < <(find . \( "${PRUNE[@]}" \) -prune -o -type f \( -name '*.kt' -o -name '*.kts' -o -name '*.xml' \
-  -o -name '*.pro' -o -name '*.properties' -o -name '*.md' -o -name '*.conf' -o -path '*/META-INF/services/*' \) \
+  -o -name '*.pro' -o -name '*.properties' -o -name '*.md' -o -name '*.conf' -o -path '*/META-INF/services/*' \
+  -o -path '*/baselineProfiles/*.txt' \) \
   -print0)
 
 # Keep this script reusable for a later rename.
 OLD="$OLD" NEW="$NEW" perl -pi -e 's/^OLD="\Q$ENV{OLD}\E"/OLD="$ENV{NEW}"/' "$0"
 
-echo "Renamed $OLD -> $NEW. Also consider: rootProject.name, app_name, Theme.Reflex, launcher icons."
+echo "Renamed $OLD -> $NEW. Run ./gradlew spotlessApply. Also consider: rootProject.name, app_name, Theme.Reflex, launcher icons."
