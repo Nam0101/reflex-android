@@ -168,6 +168,9 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
   has a definition. A dependency a ViewModel takes from Koin has no default (tests pass a fake). The plugin is
   `1.3.0-Beta1` because 1.2.x on Kotlin 2.5 misses `factoryOf` in its compile check; move to a stable release that
   covers the Kotlin version when one ships.
+- A value that animates is read while drawing or laying out (`graphicsLayer { }`, `drawWithCache { }`, a `() -> Color`
+  parameter), never in a composable's body: `val color by animateColorAsState(…)` passed down as a `Color` recomposes
+  the card on every frame (`Modifier.animatedBackground` in `:feature:pokedex-ui`).
 - Main sources compile with `-Xreturn-value-checker=full`: a result dropped by accident is a warning. Drop one on
   purpose with `val _ = …`; mark a function whose result is optional `@IgnorableReturnValue`
   (`ReflexViewModel.send`). Tests compile without the checker.
