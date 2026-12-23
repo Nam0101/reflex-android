@@ -8,12 +8,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.palette.graphics.Palette
@@ -88,15 +92,23 @@ private suspend fun artworkColor(id: Int, image: Image): Color? = withContext(Di
   swatch?.rgb?.also { artworkColors.put(id, it) }?.let(::Color)
 }
 
-/** Card container and content colors from a Pokémon color: as is in light theme, deep in dark theme. */
+/**
+ * Card container and content colors from a Pokémon color: as is in light theme, deep in dark theme. The container
+ * animates: draw it with [animatedBackground], which redraws the card on each frame instead of recomposing it.
+ */
 @Composable
-internal fun pokemonCardColors(seed: Color?): Pair<Color, Color> {
+internal fun pokemonCardColors(seed: Color?): Pair<State<Color>, Color> {
   val scheme = MaterialTheme.colorScheme
   val target = when {
     seed == null -> scheme.surfaceContainerHigh
     scheme.surface.luminance() < 0.5f -> lerp(seed, Color.Black, 0.45f)
     else -> seed
   }
-  val container by animateColorAsState(target, tween(400), label = "cardColor")
-  return container to contentColorOn(target)
+  return animateColorAsState(target, tween(400), label = "cardColor") to contentColorOn(target)
+}
+
+/** `Modifier.background` for a color that animates: read while drawing, so a new value only redraws. */
+internal fun Modifier.animatedBackground(color: State<Color>, shape: Shape): Modifier = drawWithCache {
+  val outline = shape.createOutline(size, layoutDirection, this)
+  onDrawBehind { drawOutline(outline, color.value) }
 }

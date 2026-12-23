@@ -60,13 +60,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
@@ -103,7 +103,7 @@ fun PokemonDetailContent(state: State, onAction: (Action) -> Unit, onBack: () ->
   Surface(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
       // Drawn above the body so the artwork can overlap the sheet's top edge.
-      Header(state, headerColor, contentColorOn(headerTarget), onAction, onBack, Modifier.zIndex(1f))
+      Header(state, { headerColor }, contentColorOn(headerTarget), onAction, onBack, Modifier.zIndex(1f))
       val pokemon = state.pokemon
       val error = state.error
       when {
@@ -118,7 +118,7 @@ fun PokemonDetailContent(state: State, onAction: (Action) -> Unit, onBack: () ->
 @Composable
 private fun Header(
   state: State,
-  color: Color,
+  color: () -> Color,
   contentColor: Color,
   onAction: (Action) -> Unit,
   onBack: () -> Unit,
@@ -130,7 +130,8 @@ private fun Header(
     // Its own layer: the list card's background morphs into it.
     Box(
       Modifier.matchParentSize().sharedBackground(backgroundKey(state.id)).drawWithCache {
-        val gradient = Brush.verticalGradient(listOf(color, lerp(color, Color.Black, 0.18f)))
+        // Read here, not in composition: the color animates without recomposing the header.
+        val gradient = Brush.verticalGradient(listOf(color(), lerp(color(), Color.Black, 0.18f)))
         val lip = 32.dp.toPx()
         val sheetTop = Path().apply {
           addRoundRect(
@@ -202,7 +203,7 @@ private fun Header(
 
 @Composable
 private fun FavoriteButton(isFavorite: Boolean, enabled: Boolean, onClick: () -> Unit) {
-  val scale by animateFloatAsState(
+  val scale = animateFloatAsState(
     if (isFavorite) 1.2f else 1f,
     spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = Spring.StiffnessMedium),
     label = "heart",
@@ -211,7 +212,10 @@ private fun FavoriteButton(isFavorite: Boolean, enabled: Boolean, onClick: () ->
     Icon(
       imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
       contentDescription = stringResource(if (isFavorite) R.string.pokedex_unfavorite else R.string.pokedex_favorite),
-      modifier = Modifier.scale(scale),
+      modifier = Modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+      },
     )
   }
 }

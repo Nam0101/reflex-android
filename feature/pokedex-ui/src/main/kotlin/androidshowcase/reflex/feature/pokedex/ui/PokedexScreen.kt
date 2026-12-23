@@ -56,8 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val PREFETCH_DISTANCE = 6
 private const val PLACEHOLDERS = 6
@@ -105,7 +104,10 @@ fun PokedexContent(state: State, onAction: (Action) -> Unit) {
   }
 }
 
-/** Sends LoadMore when the last visible item gets close to the end. The ViewModel drops duplicates. */
+/**
+ * Sends LoadMore when the last visible item gets close to the end, once per length of the list: a page that leaves the
+ * end in sight (a tablet shows more than one page) asks for the next one. The ViewModel drops duplicates.
+ */
 @Composable
 private fun LoadMoreNearEnd(gridState: LazyGridState, onLoadMore: () -> Unit) {
   val currentOnLoadMore by rememberUpdatedState(onLoadMore)
@@ -113,8 +115,8 @@ private fun LoadMoreNearEnd(gridState: LazyGridState, onLoadMore: () -> Unit) {
     snapshotFlow {
       val info = gridState.layoutInfo
       val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-      info.totalItemsCount > 0 && last >= info.totalItemsCount - PREFETCH_DISTANCE
-    }.distinctUntilChanged().filter { it }.collect { currentOnLoadMore() }
+      info.totalItemsCount.takeIf { it > 0 && last >= it - PREFETCH_DISTANCE }
+    }.filterNotNull().collect { currentOnLoadMore() }
   }
 }
 
@@ -134,7 +136,7 @@ private fun PokemonCard(pokemon: PokemonSummary, onClick: () -> Unit) {
         Modifier
           .matchParentSize()
           .sharedBackground(backgroundKey(pokemon.id))
-          .background(container, MaterialTheme.shapes.large),
+          .animatedBackground(container, MaterialTheme.shapes.large),
       )
       PokeballMark(
         Modifier.size(132.dp).align(Alignment.BottomEnd).offset(x = 34.dp, y = 34.dp).rotate(-20f),

@@ -11,7 +11,6 @@ import androidshowcase.reflex.domain.model.PokemonSummary
 import androidshowcase.reflex.feature.pokedex.FavoritesViewModel
 import androidshowcase.reflex.feature.pokedex.FavoritesViewModel.Action
 import androidshowcase.reflex.feature.pokedex.FavoritesViewModel.State
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +98,7 @@ private fun FavoriteCard(pokemon: PokemonSummary, onAction: (Action) -> Unit, mo
         Modifier
           .matchParentSize()
           .sharedBackground(backgroundKey(pokemon.id))
-          .background(container, MaterialTheme.shapes.large),
+          .animatedBackground(container, MaterialTheme.shapes.large),
       )
       PokeballMark(
         Modifier.size(150.dp).align(Alignment.CenterEnd).offset(x = 44.dp).rotate(-20f),
