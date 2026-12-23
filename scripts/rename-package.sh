@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Renames the base package and applicationId for a new project, e.g.
 #   scripts/rename-package.sh com.example.myapp
-# Moves every src/*/kotlin/<package path> tree, the Room schema folder, and rewrites the package in Kotlin, Gradle,
-# XML, ProGuard, properties, Markdown, Compose config, service-loader and baseline profile files.
+# Moves every src/*/kotlin/<package path> tree, the Room schema folder and the screenshot references, and rewrites the
+# package in Kotlin, Gradle, XML, ProGuard, properties, Markdown, Compose config, service-loader and baseline profile
+# files.
 # Run it on a clean working tree, then ./gradlew spotlessApply (imports sort by package) and
 # ./gradlew clean test assembleDebug.
 set -euo pipefail
@@ -38,7 +39,13 @@ for schema in core/data/schemas/"$OLD".*; do
   [[ -e "$schema" ]] && mv "$schema" "core/data/schemas/$NEW${schema#core/data/schemas/"$OLD"}"
 done
 
-# 3. Text references: with dots (package declarations, imports, namespaces, applicationId, socket names, docs) and with
+# 3. Screenshot references are named after the preview's class, package first.
+while IFS= read -r -d '' reference; do
+  name="$(basename "$reference")"
+  mv "$reference" "$(dirname "$reference")/$NEW${name#"$OLD"}"
+done < <(find . \( "${PRUNE[@]}" \) -prune -o -type f -path '*/src/test/screenshots/*' -name "$OLD.*.png" -print0)
+
+# 4. Text references: with dots (package declarations, imports, namespaces, applicationId, socket names, docs) and with
 # slashes (source paths in the docs, class descriptors in the baseline profiles).
 while IFS= read -r -d '' file; do
   if grep -qF -e "$OLD" -e "$OLD_PATH" "$file"; then
