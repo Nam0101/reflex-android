@@ -68,13 +68,16 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp(), private val mod
 
   /**
    * Kills and restarts the app on the same disk, like a process restart. [saved], what the killed app's
-   * `saveNavigation()` returned, is restored on the main thread in the same turn that creates the app: the launch the
-   * new app starts cannot report back first. Restored in a later call ([onMain]), it races with that launch.
+   * `saveNavigation()` returned, is restored on the main thread in the same turn that creates the app, with the effects
+   * the app starts held until that turn ends: its launch cannot report back first, however fast the settings are read.
+   * Restored in a later call ([onMain]), it races with that launch.
    */
   fun relaunch(saved: String? = null) {
     shutdown()
     scope = newScope()
-    app = runBlocking(uiDispatcher) { newApp().also { app -> saved?.let(app::restoreNavigation) } }
+    app = runBlocking(uiDispatcher) {
+      uiDispatcher.holdEffects { newApp().also { app -> saved?.let(app::restoreNavigation) } }
+    }
     introspection = app.introspectionSession()
   }
 
@@ -122,7 +125,20 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp(), private val mod
  */
 private class ImmediateDispatcher(private val thread: Thread, private val queued: CoroutineDispatcher) :
   CoroutineDispatcher() {
-  override fun isDispatchNeeded(context: CoroutineContext) = Thread.currentThread() !== thread
+  @Volatile
+  private var isHolding = false
+
+  override fun isDispatchNeeded(context: CoroutineContext) = isHolding || Thread.currentThread() !== thread
 
   override fun dispatch(context: CoroutineContext, block: Runnable) = queued.dispatch(context, block)
+
+  /** Runs [block], on [thread], with every coroutine it starts queued behind it. */
+  inline fun <T> holdEffects(block: () -> T): T {
+    isHolding = true
+    return try {
+      block()
+    } finally {
+      isHolding = false
+    }
+  }
 }
