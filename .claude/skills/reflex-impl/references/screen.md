@@ -103,6 +103,8 @@ class FooViewModel(
 - Route argument: take it first in the constructor and seed state, `State(id = id)` (`PokemonDetailViewModel`).
 - Observed data: in `onStart`, `stream<Message>(ITEMS_STREAM, repository.observe().map(Message::Changed))` with
   `private companion object { const val ITEMS_STREAM = "items" }`. Stop one with `state.next(Effect.Cancel(KEY))`.
+- Work only while the user looks at the screen (a ticker, a player, a permission to read again): return a `Message` from
+  `onShown()` and `onHidden()`; `update` starts the stream on the first and cancels it on the second.
 - Writes: `state.copy(isSaving = true, error = null).next(task { Message.Saved(repository.save(x)) })`, then clear
   `isSaving` in both `fold` branches.
 - Two failure sources on one screen get two fields (`error` for the load, `favoriteError` for the write).

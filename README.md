@@ -54,7 +54,7 @@ This template applies that idea to a modern Android stack, with Clean Architectu
 | | |
 | --- | --- |
 | 🧠 **Pure-JVM Core** | Domain, data, ViewModels and navigation in Kotlin/JVM modules: `android.*` does not even compile there. |
-| 🧭 **Navigation as state** | `StackNavigator` / `TabNavigator` own the screens; Navigation 3 renders them, predictive back included. |
+| 🧭 **Navigation as state** | `StackNavigator` / `TabNavigator` own the screens; Navigation 3 renders them, predictive back included. ViewModels hear when their screen is shown or hidden. |
 | 🔍 **Introspection** | Each screen exposes state + typed actions (schema from `KSerializer`); containers lend `goBack` / `selectTab`. |
 | 🧪 **Behavior tests** | `precondition → act → state ⊇ expected`, JSON-subset matching, readable failure transcripts. |
 | 🤖 **Agent-ready** | [`AGENTS.md`](AGENTS.md) recipe for new screens; agents can operate and verify the real app via the CLI. |
@@ -217,6 +217,7 @@ do finish
 wait Pokedex {"isLoading":false}
 do open {"id":25}
 advance 1d                                        # the app's clock; relaunch restarts it on the same disk
+background                                        # leave the app; foreground comes back to it
 ```
 
 Every command answers once the app is idle again, so the same lines can be piped in from a script without sleeps.

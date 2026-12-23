@@ -2,6 +2,7 @@
 // repositories, Room, DataStore) with fixtures at the network edge; `ls` / `do` talk to a debug build.
 plugins {
   alias(libs.plugins.reflex.jvm.library)
+  alias(libs.plugins.kotlin.serialization)
   application
 }
 

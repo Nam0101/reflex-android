@@ -24,8 +24,9 @@ import kotlinx.coroutines.launch
  * - [update]: the only place state changes. Every path converges there.
  * - Services (network, storage, platform) come in through the constructor as interfaces.
  *
- * The owner (a navigator) calls [start] once after construction and [close] when the screen leaves; a tab's owner
- * also calls [tabSelected] each time the tab is selected.
+ * The owner (a navigator) calls [start] once after construction and [close] when the screen leaves, [shown] and
+ * [hidden] as the screen comes in front of the user and leaves it; a tab's owner also calls [tabSelected] each time the
+ * tab is selected and [tabReselected] when the user picks it again.
  */
 abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
   initialState: State,
@@ -57,6 +58,22 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
    */
   protected open fun onTabSelected(): Message? = null
 
+  /** The message [update] gets when the user picks the tab already selected (scroll to the top); null, none. */
+  protected open fun onTabReselected(): Message? = null
+
+  /**
+   * The message [update] gets each time the screen comes in front of the user, after [onStart] the first time (resume a
+   * ticker, read again a permission granted in another app); null, the default, sends none. See [ScreenModel.shown].
+   */
+  protected open fun onShown(): Message? = null
+
+  /**
+   * The message [update] gets each time the screen leaves the front (stop a ticker with [Effect.Cancel], pause a
+   * player); null, the default, sends none. When it leaves for good, the effects it still runs are cancelled right
+   * after: work that must finish belongs in an `AppService` or a repository.
+   */
+  protected open fun onHidden(): Message? = null
+
   /**
    * Returns the next state and the effects to run. Must be pure and fast: no I/O, no navigation,
    * no service calls (put those in effects). Under contention it can run more than once per message.
@@ -67,11 +84,19 @@ abstract class ReflexViewModel<State : Any, Action : Any, Message : Any>(
     if (started.compareAndSet(false, true)) onStart().forEach(::run)
   }
 
-  final override fun tabSelected() {
-    onTabSelected()?.let { val _ = dispatch(it) }
-  }
+  final override fun tabSelected() = tell(onTabSelected())
+
+  final override fun tabReselected() = tell(onTabReselected())
+
+  final override fun shown() = tell(onShown())
+
+  final override fun hidden() = tell(onHidden())
 
   override fun close() = scope.cancel()
+
+  private fun tell(message: Message?) {
+    if (message != null) dispatch(message)
+  }
 
   @IgnorableReturnValue
   private fun dispatch(message: Message): Boolean {

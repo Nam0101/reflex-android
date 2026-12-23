@@ -19,13 +19,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.koin.core.module.Module
 
 /**
  * The real app with fixtures at the edges: no device, no network, a fresh database and settings file
  * in a temp directory, a clock that stands still and a seeded random. ViewModel effects run on one "main"
- * thread, like on Android.
+ * thread, like on Android. [modules] go to `Platform.modules`: a test's own screens and fakes.
  */
-class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable {
+class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp(), private val modules: List<Module> = emptyList()) :
+  AutoCloseable {
   /** Where the app keeps its files. A test may plant or damage a file here before [relaunch]. */
   val dataDir: Path = Files.createTempDirectory("reflex-headless")
   private val mainThread = Executors.newSingleThreadExecutor { Thread(it, "reflex-main").apply { isDaemon = true } }
@@ -51,7 +53,7 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
   val storageProblems: MutableList<StorageProblem> = CopyOnWriteArrayList()
 
   private var scope = newScope()
-  var app: ReflexApp = newApp()
+  var app: ReflexApp = runBlocking(uiDispatcher) { newApp() }
     private set
   private var introspection = app.introspectionSession()
 
@@ -90,6 +92,7 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
 
   private fun newScope() = CoroutineScope(SupervisorJob() + uiDispatcher)
 
+  /** Created on the main thread, as Android does: the first screen's effects then run in the order they do there. */
   private fun newApp() = ReflexApp(
     Platform(
       uiScope = scope,
@@ -103,8 +106,9 @@ class HeadlessSession(val fixtures: FixtureHttp = FixtureHttp()) : AutoCloseable
       clock = clock,
       // The same sequence on every launch: a journey that depends on chance is still reproducible.
       random = Random(RANDOM_SEED),
+      modules = modules,
     ),
-  )
+  ).also { it.setForeground(true) }
 
   private companion object {
     const val RANDOM_SEED = 42

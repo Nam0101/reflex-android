@@ -14,6 +14,10 @@ README.md has the module map and commands.
   Navigation 3. A ViewModel navigates by calling its feature's navigation interface (`PokedexNavigation`) from an
   effect; the shell implements each one in its own class (`AppPokedexNavigation`) over `AppNavigation`, which keeps
   only the rules they share (launch, Home and its tabs, deep links over Home).
+- Whether the user is looking at a screen is Core state too: the navigators tell the one in front `shown` and
+  `hidden` (a screen above it, another tab, the app in the background), and its ViewModel answers with `onShown()` /
+  `onHidden()`: start and stop a ticker, pause a player, read again a permission granted in Settings. Never forward
+  `ON_RESUME` / `ON_PAUSE` from a view for that. Streams of a hidden screen keep running unless `onHidden` cancels them.
 - `update(state, message)` is pure: it returns the next state plus effects (`task`, `stream`, `Effect.Cancel`).
   Every suspend call and side effect runs inside an effect and reports back as a `Message`. `task(key) { }`
   replaces the running task with that key (a search as the user types). State that several screens nest (a
@@ -93,10 +97,10 @@ lives in Core; the view becomes a device the ViewModel commands and listens to.
 - **The binding gets the implementation from Koin**, as the class the `-ui` module bound (`single {
   AndroidCameraPreview() }` with `single<CameraPreview> { get<AndroidCameraPreview>() }`), never by casting the port
   the ViewModel holds (`viewModel.camera as? AndroidCameraPreview`). The cast compiles against any fake, turns into
-  null without a word when the binding changes, and makes the ViewModel expose a dependency only for its view. The
-  template has no such view yet: the first one adds a list of Koin modules to `Platform` (Android loads the `-ui`
-  module's, the CLI its fakes), and the host hands the implementation to the feature's views with
-  `ReflexApp.service<AndroidCameraPreview>()` (`xxxViews(camera)`).
+  null without a word when the binding changes, and makes the ViewModel expose a dependency only for its view. Each
+  host passes these bindings in `Platform.modules` (Android the `-ui` module's, `HeadlessSession` its fakes), the
+  ViewModel marks the port's parameter `@Provided` (see Gotchas), and the host hands the implementation to the
+  feature's views with `ReflexApp.service<AndroidCameraPreview>()` (`xxxViews(camera)`).
 
 Check: the screen's behavior test drives it through the fake port and the event `Action`s, with no device; its
 previews render the placeholder.
@@ -168,6 +172,10 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
   has a definition. A dependency a ViewModel takes from Koin has no default (tests pass a fake). The plugin is
   `1.3.0-Beta1` because 1.2.x on Kotlin 2.5 misses `factoryOf` in its compile check; move to a stable release that
   covers the Kotlin version when one ships.
+- The Koin compile check needs to see every module: one list it cannot read (`modules(listOf(…) + platform.modules)`)
+  inside `koinApplication { }` turns `KOIN-D001` off for the whole graph, and the build stays green. `ReflexApp` loads
+  `Platform.modules` after that block for this reason. The check then reports a port only a host binds as missing:
+  mark that constructor parameter `@Provided` (`org.koin.core.annotation`), and nothing else.
 - A value that animates is read while drawing or laying out (`graphicsLayer { }`, `drawWithCache { }`, a `() -> Color`
   parameter), never in a composable's body: `val color by animateColorAsState(…)` passed down as a `Color` recomposes
   the card on every frame (`Modifier.animatedBackground` in `:feature:pokedex-ui`).
@@ -207,8 +215,8 @@ sure nothing the legacy screen did is lost on the way. Each step is done when it
 - `./gradlew animalsnifferMain` checks that Core calls no Java API newer than `MIN_SDK`: Core compiles against the whole
   JDK, and Android lint does not read it. CI runs it.
 - `./gradlew :cli:installDist`, then `cli/build/install/reflex/bin/reflex headless`, gives an interactive headless
-  app: `ls`, `do <action> [json]`, `wait [screen [json]]`, `advance 1d`, `relaunch`. Each command answers once the
-  app is idle, so a script can pipe its lines in without sleeping.
+  app: `ls`, `do <action> [json]`, `wait [screen [json]]`, `advance 1d`, `background`, `foreground`, `relaunch`. Each
+  command answers once the app is idle, so a script can pipe its lines in without sleeping.
 - On a device (debug or qa build): `reflex ls|do|wait|screenshot|reset --package <applicationId>`. The CLI runs
   `adb forward` to `<applicationId>.introspection` itself; pass the id of the variant you installed
   (`androidshowcase.reflex.qa` for qa).

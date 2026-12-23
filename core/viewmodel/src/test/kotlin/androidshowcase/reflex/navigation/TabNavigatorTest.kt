@@ -27,18 +27,68 @@ class TabNavigatorTest {
         override fun tabSelected() {
           events += "selected $name"
         }
+
+        override fun tabReselected() {
+          events += "reselected $name"
+        }
+
+        override fun shown() {
+          events += "shown $name"
+        }
+
+        override fun hidden() {
+          events += "hidden $name"
+        }
       }
     },
     onChange = { events += "change" },
   )
 
   @Test
-  fun `the first tab hears it is selected after every tab started, each other tab when it is selected`() {
+  fun `a tab starts when it is first selected, and hears each time it is`() {
     navigator.start()
-    navigator.send(TabNavigator.Action.SelectTab(2))
-    navigator.send(TabNavigator.Action.SelectTab(2))
+    assertEquals(listOf("start a", "selected a"), events)
 
-    assertEquals(listOf("start a", "start b", "start c", "selected a", "change", "selected c"), events)
+    events.clear()
+    navigator.send(TabNavigator.Action.SelectTab(2))
+    navigator.send(TabNavigator.Action.GoBack)
+    navigator.send(TabNavigator.Action.SelectTab(2))
+    assertEquals(listOf("change", "start c", "selected c", "change", "selected a", "change", "selected c"), events)
+  }
+
+  @Test
+  fun `picking the selected tab again tells the tab, and is neither a change nor a pick`() =
+    runTest(UnconfinedTestDispatcher()) {
+      val picks = mutableListOf<TabPick>()
+      val collecting = launch { navigator.picks.toList(picks) }
+      navigator.start()
+      events.clear()
+
+      navigator.send(TabNavigator.Action.SelectTab(0))
+      navigator.select(0) // the app's own navigation, not a pick by the user
+      collecting.cancel()
+
+      assertEquals(listOf("reselected a"), events)
+      assertEquals(emptyList<TabPick>(), picks)
+    }
+
+  @Test
+  fun `the selected tab is shown while the navigator is`() {
+    navigator.start()
+    navigator.shown()
+    navigator.send(TabNavigator.Action.SelectTab(1))
+    navigator.hidden()
+    navigator.select(2)
+    navigator.shown()
+
+    assertEquals(
+      listOf(
+        "start a", "selected a", "shown a",
+        "hidden a", "change", "start b", "selected b", "shown b",
+        "hidden b", "change", "start c", "selected c", "shown c",
+      ),
+      events,
+    )
   }
 
   @Test

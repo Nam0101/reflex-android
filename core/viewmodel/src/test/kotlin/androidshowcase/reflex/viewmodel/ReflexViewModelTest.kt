@@ -50,6 +50,12 @@ class ReflexViewModelTest {
 
     override fun onTabSelected() = Message.ViewAction(Action.Increment)
 
+    override fun onTabReselected() = Message.Tick(100)
+
+    override fun onShown() = Message.Tick(1000)
+
+    override fun onHidden() = Message.ViewAction(Action.StopTicks)
+
     override fun update(state: State, message: Message): Next<State, Message> = when (message) {
       is Message.ViewAction -> when (message.action) {
         Action.Increment -> state.copy(count = state.count + 1).next()
@@ -105,6 +111,23 @@ class ReflexViewModelTest {
     vm.tabSelected()
     vm.tabSelected()
     assertEquals(2, vm.state.value.count)
+  }
+
+  @Test
+  fun `a tab picked again, shown and hidden send their messages through update`() = runTest {
+    val ticks = MutableSharedFlow<Int>()
+    val vm = CounterViewModel(uiScope(), ticks)
+    vm.start()
+    vm.tabReselected()
+    vm.shown()
+    runCurrent()
+    assertEquals(1100, vm.state.value.count)
+
+    vm.hidden() // stops the ticks
+    runCurrent()
+    ticks.emit(5)
+    runCurrent()
+    assertEquals(1100, vm.state.value.count)
   }
 
   @Test

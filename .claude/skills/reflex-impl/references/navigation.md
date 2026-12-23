@@ -28,7 +28,8 @@ internal class AppFooNavigation(private val app: AppNavigation) : FooNavigation 
 }
 ```
 
-   `push` adds a screen; `replaceAll(...)` resets the stack when a flow ends (onboarding → Home). Cross-feature
+   `push` adds a screen, unless its route is already on top (a double tap); `popTo { it is FooRoute }` goes back to a
+   screen several steps below; `replaceAll(...)` resets the stack when a flow ends (onboarding → Home). Cross-feature
    navigation is the same: feature A's port, implemented in the shell by pushing feature B's route.
 5. A pushed screen that draws a back arrow takes `onBack` from its view registration:
    `view<FooDetailViewModel> { FooDetailScreen(it, onBack) }`. System back, predictive back and the `goBack`
@@ -40,8 +41,9 @@ internal class AppFooNavigation(private val app: AppNavigation) : FooNavigation 
 1. A `data object FooRoute : Route` with its screen registered as usual. The tab's introspection name is the route's
    `toString()` minus `Route`, so `selectTab {"tab":"Foo"}`.
 2. `shell/.../ShellModule.kt`: add it to the `TabNavigator(listOf(PokedexRoute, FavoritesRoute, FooRoute), ...)` of
-   `screen<HomeRoute>`. Every tab's model lives as long as Home, so its state survives tab switches; override
-   `onTabSelected()` to refresh when the user comes back to it. `tab_click` is logged by the shell.
+   `screen<HomeRoute>`. Every tab's model lives as long as Home, so its state survives tab switches. `onStart()` runs
+   when the tab is first selected, not when Home opens; override `onTabSelected()` to refresh when the user comes back
+   to it, `onTabReselected()` for a tap on the tab already selected. `tab_click` is logged by the shell.
 3. Its view registers like any screen's (`view<FooViewModel> { FooScreen(it) }`); `HomeTabs` draws the selected tab
    through the registry. The icon and label currently branch on a `favorites` boolean; with a third tab, switch to
    `when (tab.route)`. Back on a tab other than the first returns to the first.
