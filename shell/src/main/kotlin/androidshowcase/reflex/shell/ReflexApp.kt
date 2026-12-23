@@ -44,7 +44,10 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
       onboardingModule(),
       pokedexModule(),
     )
-  }.koin
+  }.koin.apply {
+    // Not in the block above: a list there turns off the compile check (KOIN-D001) of the whole graph.
+    loadModules(platform.modules, allowOverride = false)
+  }
   private val snapshots = NavigationSnapshots(koin::routeTypes)
 
   /**
@@ -75,6 +78,12 @@ class ReflexApp(private val platform: Platform) : AutoCloseable {
   /** What the app's graph holds for [T] (a repository, a queue to flush), for a host or a test: see [HostApi]. */
   @HostApi
   inline fun <reified T : Any> service(): T = koin.get()
+
+  /**
+   * The host tells whether the app is in the foreground (Android: its Activity is resumed); it starts in the
+   * background. The screen on top hears it as `onShown` / `onHidden`.
+   */
+  fun setForeground(isForeground: Boolean) = if (isForeground) navigator.shown() else navigator.hidden()
 
   /** Returns false for links the app does not handle. Before Home is reachable the link waits for it. */
   fun openDeepLink(uri: String): Boolean {

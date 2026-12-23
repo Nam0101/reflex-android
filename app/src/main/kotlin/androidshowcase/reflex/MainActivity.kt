@@ -28,6 +28,16 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  override fun onResume() {
+    super.onResume()
+    reflexApp.setForeground(true)
+  }
+
+  override fun onPause() {
+    reflexApp.setForeground(false)
+    super.onPause()
+  }
+
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
     reflexApp.saveNavigation()?.let { outState.putString(NAVIGATION_STATE, it) }

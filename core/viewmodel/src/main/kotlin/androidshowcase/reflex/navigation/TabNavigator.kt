@@ -1,5 +1,6 @@
 package androidshowcase.reflex.navigation
 
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -8,9 +9,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Tabs as state. Every tab's model lives as long as the navigator, so switching tabs keeps their state. The first tab
- * is the start: back on any other tab returns to it ([Action.GoBack]), back on it belongs to the platform. [onChange]
- * runs after each switch and before the tab it selected hears of it ([ScreenModel.tabSelected]).
+ * Tabs as state. Every tab's model lives as long as the navigator, so switching tabs keeps their state; it starts when
+ * its tab is first selected, so opening the tabs loads only the one on display. The first tab is the start: back on any
+ * other tab returns to it ([Action.GoBack]), back on it belongs to the platform. [onChange] runs after each switch and
+ * before the tab it selected hears of it ([ScreenModel.start], [ScreenModel.tabSelected]).
  */
 class TabNavigator(
   routes: List<Route>,
@@ -33,6 +35,9 @@ class TabNavigator(
 
   val selected: Screen get() = tabs[selectedIndex.value]
 
+  private val started = ConcurrentHashMap.newKeySet<Screen>()
+  private val front = FrontScreen { selected }
+
   /** False on the first tab: back there belongs to the platform (Android leaves the app). */
   val canGoBack: Boolean get() = selectedIndex.value != 0
 
@@ -52,8 +57,10 @@ class TabNavigator(
     when (action) {
       is Action.SelectTab -> {
         val from = selectedIndex.value
-        select(action.index)
-        if (action.index != from) {
+        if (action.index == from) {
+          selected.model.tabReselected()
+        } else {
+          select(action.index)
           val _ = mutablePicks.tryEmit(TabPick(from = from, to = action.index))
         }
       }
@@ -67,16 +74,24 @@ class TabNavigator(
     require(index in tabs.indices) { "No tab at $index" }
     if (selectedIndex.value == index) return
     mutableSelectedIndex.value = index
+    front.hidePrevious()
     onChange()
-    tabs[index].model.tabSelected()
+    open(tabs[index])
   }
 
-  override fun start() {
-    tabs.forEach { it.model.start() }
-    selected.model.tabSelected()
-  }
+  override fun start() = open(selected)
+
+  override fun shown() = front.show()
+
+  override fun hidden() = front.hide()
 
   override fun close() = tabs.forEach { it.model.close() }
+
+  private fun open(tab: Screen) {
+    if (started.add(tab)) tab.model.start()
+    tab.model.tabSelected()
+    front.showCurrent()
+  }
 }
 
 /** A tab the user picked: the indices of the tab left and the tab selected. */

@@ -75,7 +75,8 @@ Run from the repo root, cheapest first; fix the first failure before going on.
    no-op twin). A Koin binding a ViewModel needs and the graph lacks fails the build with `KOIN-D001`.
 
 For a manual look: `./gradlew :cli:installDist`, then `cli/build/install/reflex/bin/reflex headless` and type `ls` /
-`do <action> {json}` / `wait <screen> {json}` / `advance 1d` / `relaunch`. Each command answers once the app is idle,
-so a script can pipe them in; on a device add `--package <applicationId>` (`reflex screenshot`, `reflex reset`).
+`do <action> {json}` / `wait <screen> {json}` / `advance 1d` / `background` / `foreground` / `relaunch`. Each command
+answers once the app is idle, so a script can pipe them in; on a device add `--package <applicationId>`
+(`reflex screenshot`, `reflex reset`).
 
 Report which steps ran and what they printed; name any step skipped.

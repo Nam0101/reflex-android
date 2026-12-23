@@ -17,7 +17,7 @@ import kotlinx.serialization.json.put
 private const val DEFAULT_PORT = 7171
 private const val DEFAULT_PACKAGE = "androidshowcase.reflex"
 private const val UNKNOWN_COMMAND =
-  """{"ok":false,"error":"Unknown command. Use ls, do <action> [json], wait [screen [json]], advance <duration> or relaunch"}"""
+  """{"ok":false,"error":"Unknown command. Use ls, do <action> [json], wait [screen [json]], advance <duration>, background, foreground or relaunch"}"""
 private val SETTLE_TIMEOUT = 5.seconds
 private val LAUNCH_TIMEOUT = 15.seconds
 
@@ -29,6 +29,8 @@ private val USAGE = """
   |      wait                    until no effect is running
   |      wait <screen> [json]    until that screen is focused and its state contains the json
   |      advance <duration>      move the app's clock: 1d, 36h, 90m
+  |      background              the user leaves for another app: the screen on top is hidden
+  |      foreground              and comes back to it
   |      relaunch                restart the app on the same disk
   |    or the protocol JSON as is: {"cmd":"do","action":"open","input":{"id":25}}
   |    Every command answers once the app is idle again, so piped scripts need no sleep.
@@ -91,6 +93,12 @@ private fun headless(recordTo: Path?): Boolean = HeadlessSession(FixtureHttp(rec
 private fun HeadlessSession.run(line: String): String = when {
   line == "relaunch" -> {
     relaunch()
+    settle()
+    handle(introspectionRequest("ls"))
+  }
+
+  line == "background" || line == "foreground" -> {
+    onMain { setForeground(line == "foreground") }
     settle()
     handle(introspectionRequest("ls"))
   }
